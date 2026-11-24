@@ -4,21 +4,16 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { registrationApi } from '../api'
-import { authApi } from '@/features/auth/api'
 import { departmentApi } from '@/features/departments/api'
 import type { DepartmentDto } from '@/features/departments/types'
+import { toast as toastLib } from '@/lib/toast'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 
 export function PublicRegistrationPage() {
   const navigate = useNavigate()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [departments, setDepartments] = useState<DepartmentDto[]>([])
-  const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null)
-
-  const showToast = (msg: string, ok: boolean) => {
-    setToast({ msg, ok })
-    setTimeout(() => setToast(null), 3000)
-  }
 
   const [formData, setFormData] = useState({
     fullName: '',
@@ -32,87 +27,10 @@ export function PublicRegistrationPage() {
     examPurpose: '',
   })
 
-  // BUG FIX: the backend has a full OTP email-verification flow (send code / verify code) built
-  // specifically for this public registration form, but this page never called either endpoint -
-  // anyone could submit with any email (including someone else's), which then silently received
-  // the real approval/login-credentials email once an admin approved the application. Wire up the
-  // existing authApi.sendEmailVerificationCode/verifyEmailCode calls and require a verified email
-  // (for the CURRENT value of the field) before the form can be submitted.
-  const [otpSent, setOtpSent] = useState(false)
-  const [otpCode, setOtpCode] = useState('')
-  const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null)
-  const [isSendingCode, setIsSendingCode] = useState(false)
-  const [isVerifyingCode, setIsVerifyingCode] = useState(false)
-  const isEmailVerified = verifiedEmail !== null && verifiedEmail === formData.email.trim().toLowerCase()
-
-  // BUG FIX: the backend only accepts a verified email for 30 minutes after verification
-  // (EmailVerificationService.ConsumeWindowMinutes) - without this, the "✓ Đã xác thực" checkmark
-  // and enabled submit button stayed stuck forever in the UI even after that window passed (e.g.
-  // an applicant who verifies then spends a while filling out the rest of the form), so submit
-  // would suddenly fail with a confusing "please verify your email" error despite the visible
-  // checkmark. Proactively expire the client-side flag a little before the real 30-minute window
-  // so the UI asks for a fresh code instead of the backend rejecting a stale one.
-  useEffect(() => {
-    if (!verifiedEmail) return
-    const timer = setTimeout(() => {
-      setVerifiedEmail(null)
-      setOtpSent(false)
-      // BUG FIX (round 8): same stale-code class as the email onChange handler above - without
-      // clearing this, "Gửi lại mã" after expiry re-shows the OTP row pre-filled with the old,
-      // now-invalid code instead of an empty field.
-      setOtpCode('')
-      showToast('Mã xác thực đã hết hạn, vui lòng xác thực lại email', false)
-    }, 25 * 60 * 1000)
-    return () => clearTimeout(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [verifiedEmail])
-
-  async function handleSendCode() {
-    if (!formData.email.trim()) {
-      showToast('Vui lòng nhập email trước', false)
-      return
-    }
-    setIsSendingCode(true)
-    try {
-      const res = await authApi.sendEmailVerificationCode(formData.email.trim())
-      if (res.data.success) {
-        setOtpSent(true)
-        setVerifiedEmail(null)
-        // BUG FIX (round 8): resending after a failed verify attempt left the previous wrong code
-        // sitting in the input instead of prompting fresh entry - same stale-code bug as above.
-        setOtpCode('')
-        showToast(res.data.message || 'Đã gửi mã xác thực, vui lòng kiểm tra email', true)
-      } else {
-        showToast(res.data.message || 'Không thể gửi mã xác thực', false)
-      }
-    } catch (error: any) {
-      showToast(error.response?.data?.message || 'Có lỗi khi gửi mã xác thực', false)
-    } finally {
-      setIsSendingCode(false)
-    }
-  }
-
-  async function handleVerifyCode() {
-    if (!otpCode.trim()) {
-      showToast('Vui lòng nhập mã xác thực', false)
-      return
-    }
-    setIsVerifyingCode(true)
-    try {
-      const res = await authApi.verifyEmailCode(formData.email.trim(), otpCode.trim())
-      if (res.data.success) {
-        setVerifiedEmail(formData.email.trim().toLowerCase())
-        showToast('Xác thực email thành công', true)
-      } else {
-        showToast(res.data.message || 'Mã xác thực không đúng hoặc đã hết hạn', false)
-      }
-    } catch (error: any) {
-      showToast(error.response?.data?.message || 'Có lỗi khi xác thực mã', false)
-    } finally {
-      setIsVerifyingCode(false)
-    }
-  }
-
+  // Đăng ký công khai không còn bước xác thực email bằng mã OTP (yêu cầu nghiệp vụ): thí sinh
+  // ngoài điền form là gửi được hồ sơ ngay. Email vẫn bắt buộc vì hệ thống gửi thông báo duyệt
+  // kèm thông tin đăng nhập về đó, nhưng việc đối chiếu địa chỉ email do quản trị viên thực hiện
+  // ở bước duyệt hồ sơ.
 
   useEffect(() => {
     async function fetchDepartments() {
@@ -132,31 +50,26 @@ export function PublicRegistrationPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!formData.fullName || !formData.idCardNumber || !formData.phoneNumber || !formData.email || !formData.password) {
-      showToast('Vui lòng điền đầy đủ các trường bắt buộc', false)
+      toastLib.error('Vui lòng điền đầy đủ các trường bắt buộc')
       return
     }
     // BUG FIX: department used to be optional here - a registration approved with no department
     // produces an account with an empty Department, which the exam-list filter treats as
     // "no restriction" and shows every campaign of every department. Require it up front.
     if (!formData.departmentId) {
-      showToast('Vui lòng chọn khoa/phòng muốn thi', false)
+      toastLib.error('Vui lòng chọn khoa/phòng muốn thi')
       return
     }
-    if (!isEmailVerified) {
-      showToast('Vui lòng xác thực email trước khi gửi đăng ký', false)
-      return
-    }
-
     setIsSubmitting(true)
     try {
       await registrationApi.create({
         ...formData,
         departmentId: formData.departmentId ? parseInt(formData.departmentId) : undefined,
       })
-      showToast('Đăng ký thành công! Vui lòng chờ thông báo duyệt qua email/sđt.', true)
+      toastLib.success('Đăng ký thành công! Vui lòng chờ thông báo duyệt qua email/sđt.')
       setTimeout(() => navigate('/login'), 2000)
     } catch (error: any) {
-      showToast(error.response?.data?.message || 'Có lỗi xảy ra khi đăng ký', false)
+      toastLib.error(error.response?.data?.message || 'Có lỗi xảy ra khi đăng ký')
     } finally {
       setIsSubmitting(false)
     }
@@ -164,11 +77,6 @@ export function PublicRegistrationPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#5b8e23] via-[#70aa30] to-[#426b15] p-4">
-      {toast && (
-        <div className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium transition-all ${toast.ok ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}`}>
-          {toast.ok ? '✓' : '⚠'} {toast.msg}
-        </div>
-      )}
       <Card className="w-full max-w-2xl shadow-2xl border-0 backdrop-blur-sm bg-white/95 my-8">
         <CardHeader className="text-center pb-4">
           <div className="flex justify-center mb-4">
@@ -216,68 +124,17 @@ export function PublicRegistrationPage() {
               </div>
               <div className="space-y-2 md:col-span-2">
                 <label htmlFor="email" className="text-sm font-medium leading-none">Email *</label>
-                <div className="flex gap-2">
-                  <Input
-                    id="email"
-                    type="email"
-                    placeholder="example@gmail.com"
-                    value={formData.email}
-                    onChange={(e) => {
-                      setFormData({ ...formData, email: e.target.value })
-                      // Đổi email thì mã xác thực cũ (nếu có) không còn hợp lệ cho email mới nữa.
-                      // BUG FIX (round 7): editing after verification is now possible (round 6 fix) -
-                      // otpSent/otpCode also need resetting here, otherwise the OTP row reappears
-                      // pre-filled with the OLD code for the NEW address (stale "Gửi lại mã" state
-                      // instead of prompting a fresh send), and a leftover non-empty otpCode lets
-                      // "Xác thực" be clicked against the new/empty email before a code was ever sent.
-                      setVerifiedEmail(null)
-                      setOtpSent(false)
-                      setOtpCode('')
-                    }}
-                    required
-                    className="flex-1"
-                  />
-                  {/* BUG FIX (round 6): the field used to become permanently disabled once verified,
-                      with no way to fix a typo short of reloading the page and losing the whole form.
-                      The onChange handler above already invalidates verification the moment the value
-                      changes, so simply leaving the field editable lets the applicant correct it and
-                      re-verify without losing anything else they've filled in. */}
-                  {isEmailVerified ? (
-                    <span className="flex items-center gap-1 px-3 text-sm text-green-700 bg-green-50 border border-green-200 rounded-md whitespace-nowrap">
-                      ✓ Đã xác thực
-                    </span>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="whitespace-nowrap"
-                      onClick={handleSendCode}
-                      disabled={isSendingCode || !formData.email.trim()}
-                    >
-                      {isSendingCode ? 'Đang gửi...' : otpSent ? 'Gửi lại mã' : 'Gửi mã xác thực'}
-                    </Button>
-                  )}
-                </div>
-                {otpSent && !isEmailVerified && (
-                  <div className="flex gap-2 pt-1">
-                    <Input
-                      placeholder="Nhập mã 6 số từ email"
-                      value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value)}
-                      maxLength={6}
-                      className="flex-1"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="whitespace-nowrap"
-                      onClick={handleVerifyCode}
-                      disabled={isVerifyingCode || !otpCode.trim()}
-                    >
-                      {isVerifyingCode ? 'Đang xác thực...' : 'Xác thực'}
-                    </Button>
-                  </div>
-                )}
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="example@gmail.com"
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  required
+                />
+                <p className="text-xs text-gray-500">
+                  Kết quả duyệt hồ sơ và thông tin đăng nhập sẽ được gửi về địa chỉ này
+                </p>
               </div>
 
               <div className="space-y-2">
@@ -288,10 +145,10 @@ export function PublicRegistrationPage() {
                   placeholder="Tự tạo mật khẩu"
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  minLength={8}
+                  minLength={6}
                   required
                 />
-                <p className="text-xs text-gray-500">Ít nhất 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt</p>
+                <p className="text-xs text-gray-500">Ít nhất 6 ký tự</p>
               </div>
               <div className="space-y-2">
                 <label htmlFor="major" className="text-sm font-medium leading-none">Chức danh / Chuyên ngành</label>
@@ -315,36 +172,41 @@ export function PublicRegistrationPage() {
 
               <div className="space-y-2">
                 <label htmlFor="department" className="text-sm font-medium leading-none">Khoa / Phòng muốn thi *</label>
-                <select
-                  id="department"
-                  className="flex h-10 w-full rounded-md border border-gray-300 bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                  value={formData.departmentId}
-                  onChange={(e) => setFormData({ ...formData, departmentId: e.target.value })}
-                  required
+                <Select
+                  value={formData.departmentId || '__none__'}
+                  onValueChange={(v) => setFormData({ ...formData, departmentId: v === '__none__' ? '' : v })}
                 >
-                  <option value="">Chọn khoa / phòng</option>
-                  {departments.map((d) => (
-                    <option key={d.id} value={d.id.toString()}>
-                      {d.departmentName}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="department" className="w-full">
+                    <SelectValue placeholder="Chọn khoa / phòng" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">Chọn khoa / phòng</SelectItem>
+                    {departments.map((d) => (
+                      <SelectItem key={d.id} value={d.id.toString()}>
+                        {d.departmentName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-2">
                 <label htmlFor="examPurpose" className="text-sm font-medium leading-none">Mục đích dự thi</label>
-                <select
-                  id="examPurpose"
-                  className="flex h-10 w-full rounded-md border border-gray-300 bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                  value={formData.examPurpose}
-                  onChange={(e) => setFormData({ ...formData, examPurpose: e.target.value })}
+                <Select
+                  value={formData.examPurpose || '__none__'}
+                  onValueChange={(v) => setFormData({ ...formData, examPurpose: v === '__none__' ? '' : v })}
                 >
-                  <option value="">Chọn mục đích</option>
-                  <option value="Tuyển dụng">Tuyển dụng</option>
-                  <option value="Lấy chứng chỉ">Lấy chứng chỉ</option>
-                  <option value="Thực tập">Thực tập</option>
-                  <option value="Khác">Khác</option>
-                </select>
+                  <SelectTrigger id="examPurpose" className="w-full">
+                    <SelectValue placeholder="Chọn mục đích" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">Chọn mục đích</SelectItem>
+                    <SelectItem value="Tuyển dụng">Tuyển dụng</SelectItem>
+                    <SelectItem value="Lấy chứng chỉ">Lấy chứng chỉ</SelectItem>
+                    <SelectItem value="Thực tập">Thực tập</SelectItem>
+                    <SelectItem value="Khác">Khác</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
@@ -352,9 +214,9 @@ export function PublicRegistrationPage() {
               <Button
                 type="submit"
                 className="w-full py-6 text-lg font-bold rounded-xl transition-all hover:scale-[1.02] shadow-xl bg-[#5b8e23] hover:bg-[#4a731c] hover:shadow-2xl disabled:opacity-50 disabled:hover:scale-100"
-                disabled={isSubmitting || !isEmailVerified}
+                disabled={isSubmitting}
               >
-                {isSubmitting ? 'Đang xử lý...' : !isEmailVerified ? 'Vui lòng xác thực email trước' : 'Gửi Đăng Ký'}
+                {isSubmitting ? 'Đang xử lý...' : 'Gửi Đăng Ký'}
               </Button>
               <Button type="button" variant="outline" className="w-full" onClick={() => navigate('/login')} disabled={isSubmitting}>
                 Quay lại Đăng nhập

@@ -202,6 +202,29 @@ namespace BanTayVang.API.Repositories.Impl
                     && (khoa == null ? (c.Department == null || c.Department == "") : c.Department == khoa));
         }
 
+        public async Task<Dictionary<string, int>> GetContentIndexAsync(string? department)
+        {
+            var khoa = string.IsNullOrEmpty(department) ? null : department.Trim();
+
+            var rows = await _context.Questions
+                .AsNoTracking()
+                .Where(c => c.IsDeleted != true
+                    && c.Content != null
+                    && (khoa == null ? (c.Department == null || c.Department == "") : c.Department == khoa))
+                .Select(c => new { c.Id, c.Content })
+                .ToListAsync();
+
+            // Chuẩn hoá trong bộ nhớ đúng như các nơi gọi đang làm (Trim().ToLower()).
+            // Trùng nội dung thì giữ Id nhỏ nhất, khớp hành vi FirstOrDefault của bản cũ.
+            var index = new Dictionary<string, int>();
+            foreach (var r in rows.OrderBy(r => r.Id))
+            {
+                var key = r.Content!.Trim().ToLower();
+                if (!index.ContainsKey(key)) index[key] = r.Id;
+            }
+            return index;
+        }
+
         public async Task<Question?> GetWithChoicesAsync(int id)
         {
             return await _context.Questions
@@ -211,6 +234,18 @@ namespace BanTayVang.API.Repositories.Impl
                     .ThenInclude(dc => dc.ExamPaper)
                         .ThenInclude(d => d.ExamCampaign)
                 .FirstOrDefaultAsync(c => c.Id == id && c.IsDeleted != true);
+        }
+
+        public async Task<List<Question>> GetWithChoicesByIdsAsync(IEnumerable<int> ids)
+        {
+            var idList = ids as IList<int> ?? ids.ToList();
+            if (idList.Count == 0) return new List<Question>();
+
+            return await _context.Questions
+                .Include(c => c.QuestionOptions)
+                .Include(c => c.QuestionCategory)
+                .Where(c => idList.Contains(c.Id) && c.IsDeleted != true)
+                .ToListAsync();
         }
 
         public async Task<List<int>> GetValidQuestionIdsAsync(List<int> questionIds)
@@ -233,6 +268,26 @@ namespace BanTayVang.API.Repositories.Impl
             _context.Questions.Add(entity);
             await _context.SaveChangesAsync();
             return entity;
+        }
+
+        /// <summary>
+        /// Chèn cả lô trong 1 lần SaveChanges (EF tự cascade QuestionOptions theo navigation).
+        /// Áp đúng CreatedAt/IsDeleted như AddAsync ở trên để hành vi không lệch.
+        /// </summary>
+        public async Task<IReadOnlyList<Question>> AddRangeAsync(IEnumerable<Question> entities)
+        {
+            var list = entities as IList<Question> ?? entities.ToList();
+            if (list.Count == 0) return Array.Empty<Question>();
+
+            foreach (var entity in list)
+            {
+                entity.CreatedAt = DateTime.UtcNow.AddHours(7);
+                entity.IsDeleted = false;
+            }
+
+            _context.Questions.AddRange(list);
+            await _context.SaveChangesAsync();
+            return list.ToList();
         }
 
         public async Task<Question> UpdateAsync(Question entity)

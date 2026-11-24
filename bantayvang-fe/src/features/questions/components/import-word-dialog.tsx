@@ -4,8 +4,11 @@ import { X, FileText, Building2, HelpCircle, CheckCircle2, AlertTriangle, Downlo
 import { questionsApi } from '../api'
 import { departmentApi } from '@/features/departments/api'
 import type { DepartmentDto } from '@/features/departments/types'
+import { toast } from '@/lib/toast'
 import type { QuestionDto } from '../types'
-import { useAppSelector } from '@/app/hooks'
+import { useAppSelector, useIsDeptManager } from '@/app/hooks'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Dialog, DialogContent, DialogClose, DialogTitle } from '@/components/ui/dialog'
 
 interface ImportWordDialogProps {
   open: boolean
@@ -43,7 +46,7 @@ function PreviewStep({
 
   return (
     <>
-      <div className="p-6 space-y-4 max-h-[65vh] overflow-y-auto">
+      <div className="p-6 space-y-4 flex-1 min-h-0 overflow-y-auto">
         <div className="flex items-center gap-2 text-sm text-gray-600 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2.5">
           <Eye className="h-4 w-4 text-blue-500 shrink-0" />
           <span>Xem trước <strong>{items.length}</strong> câu hỏi. Bạn có thể thêm Đáp án mẫu cho từng câu (tùy chọn, để trống cũng được).</span>
@@ -77,7 +80,7 @@ function PreviewStep({
         </div>
       </div>
 
-      <div className="flex justify-between gap-2 p-4 border-t border-gray-100 bg-gray-50/50">
+      <div className="flex justify-between gap-2 p-4 border-t border-gray-100 bg-gray-50/50 shrink-0">
         <Button variant="outline" onClick={onBack} disabled={isImporting} className="rounded-lg text-xs">
           <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Quay lại
         </Button>
@@ -108,8 +111,7 @@ export function ImportWordDialog({ open, onOpenChange, onSuccess }: ImportWordDi
   const inputRef = useRef<HTMLInputElement>(null)
 
   const currentUser = useAppSelector((state) => state.auth.user)
-  const isDeptManager =
-    currentUser?.role === 'DeptManager' || currentUser?.roleName === 'DeptManager'
+  const isDeptManager = useIsDeptManager()
   const myKhoa = currentUser?.deptManagerDeptName || currentUser?.department || null
   const questionTypes = useAppSelector((state) => state.questions.questionTypes)
 
@@ -220,31 +222,37 @@ export function ImportWordDialog({ open, onOpenChange, onSuccess }: ImportWordDi
       const link = document.createElement('a')
       link.href = url; link.download = 'Mau_Import_CauHoi_TrucNghiem.docx'; link.click()
       window.URL.revokeObjectURL(url)
-    } catch { alert('Không thể tải file mẫu') }
+    } catch { toast.error('Không thể tải file mẫu') }
   }
 
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 flex flex-col overflow-hidden animate-fadeIn">
-
+    <Dialog open={open} onOpenChange={(o) => { if (!o && !isUploading && !isImporting) onOpenChange(false) }}>
+      {/* BUG FIX: same footer-clipping issue as import-excel-dialog.tsx - base DialogContent caps
+          height at 90vh, but overriding overflow to hidden while keeping a fixed max-h on just
+          the middle section let header+content+footer exceed 90vh on short viewports, clipping
+          the footer (and its "Import"/"Xác nhận" button) off entirely with no way to scroll to it.
+          flex column + flex-1 on the middle section keeps header/footer always visible. */}
+      <DialogContent className="max-w-lg max-h-[90vh] p-0 gap-0 overflow-hidden flex flex-col" hideClose>
         {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-gray-100">
+        <div className="flex items-center justify-between p-5 border-b border-border shrink-0">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-blue-100 rounded-xl">
-              <FileText className="h-5 w-5 text-blue-600" />
+            <div className="p-2 bg-info/15 rounded-xl">
+              <FileText className="h-5 w-5 text-info" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-gray-800">Nhập câu hỏi từ Word</h2>
-              <p className="text-xs text-gray-500">
+              <DialogTitle className="text-lg font-bold text-foreground">Nhập câu hỏi từ Word</DialogTitle>
+              <p className="text-xs text-muted-foreground">
                 {previewQuestions ? 'Bước 2: Xem trước & thêm Đáp án mẫu' : 'Hỗ trợ file .docx theo chuẩn Azota'}
               </p>
             </div>
           </div>
-          <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)} className="rounded-full hover:bg-gray-200/50">
-            <X className="h-5 w-5 text-gray-400" />
-          </Button>
+          <DialogClose asChild>
+            <Button variant="ghost" size="icon" className="rounded-full">
+              <X className="h-5 w-5" />
+            </Button>
+          </DialogClose>
         </div>
 
         {/* STEP 2: Preview */}
@@ -258,7 +266,7 @@ export function ImportWordDialog({ open, onOpenChange, onSuccess }: ImportWordDi
         ) : (
           <>
             {/* STEP 1: Cấu hình + Upload */}
-            <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+            <div className="p-6 space-y-5 flex-1 min-h-0 overflow-y-auto">
               {/* Chọn Khoa */}
               <div className="space-y-2">
                 <label className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
@@ -270,18 +278,22 @@ export function ImportWordDialog({ open, onOpenChange, onSuccess }: ImportWordDi
                     <Building2 className="h-4 w-4 text-blue-500" /> {myKhoa}
                   </div>
                 ) : (
-                  <select
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400/40 bg-white"
-                    value={selectedKhoa}
-                    onChange={(e) => { setSelectedKhoa(e.target.value); setFile(null); setResult(null) }}
+                  <Select
+                    value={selectedKhoa || '__none__'}
+                    onValueChange={(v) => { setSelectedKhoa(v === '__none__' ? '' : v); setFile(null); setResult(null) }}
                   >
-                    <option value="">-- Chọn Khoa / Phòng --</option>
-                    {departments.map((dept) => (
-                      <option key={dept.id} value={dept.departmentName}>
-                        {dept.departmentName} ({dept.deptCode})
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="-- Chọn Khoa / Phòng --" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">-- Chọn Khoa / Phòng --</SelectItem>
+                      {departments.map((dept) => (
+                        <SelectItem key={dept.id} value={dept.departmentName}>
+                          {dept.departmentName} ({dept.deptCode})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 )}
               </div>
 
@@ -383,7 +395,7 @@ export function ImportWordDialog({ open, onOpenChange, onSuccess }: ImportWordDi
             </div>
 
             {/* Footer */}
-            <div className="flex justify-end gap-2 p-4 border-t border-gray-100 bg-gray-50/50">
+            <div className="flex justify-end gap-2 p-4 border-t border-gray-100 bg-gray-50/50 shrink-0">
               <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isUploading} className="rounded-lg font-medium text-xs">Hủy bỏ</Button>
               {isTuLuan ? (
                 <Button
@@ -406,7 +418,7 @@ export function ImportWordDialog({ open, onOpenChange, onSuccess }: ImportWordDi
             </div>
           </>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

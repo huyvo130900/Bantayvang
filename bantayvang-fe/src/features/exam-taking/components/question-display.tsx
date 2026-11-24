@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { ZoomIn, ZoomOut, ImagePlus, Trash2, Loader2 } from 'lucide-react'
 import apiClient from '@/lib/axios'
 import type { ApiResponse } from '@/types'
+import { toast } from '@/lib/toast'
 
 interface QuestionDisplayProps {
   question: ExamQuestionDto
@@ -51,10 +52,10 @@ export function QuestionDisplay({
       if (res.data.success && res.data.data?.fileUrl) {
         onEssayImageChange?.(res.data.data.fileUrl)
       } else {
-        alert('Upload ảnh thất bại')
+        toast.error('Upload ảnh thất bại')
       }
     } catch {
-      alert('Upload ảnh thất bại, vui lòng thử lại')
+      toast.error('Upload ảnh thất bại, vui lòng thử lại')
     } finally {
       setUploadingEssayImg(false)
       if (essayImgRef.current) essayImgRef.current.value = ''
@@ -62,14 +63,14 @@ export function QuestionDisplay({
   }
 
   return (
-    <div className="bg-white rounded-lg border p-6">
+    <div className="bg-card rounded-lg border p-6">
       {/* Question header */}
       <div className="flex items-start gap-3 mb-4">
-        <span className="flex items-center justify-center h-8 w-8 rounded-full bg-primary text-white text-sm font-bold shrink-0">
+        <span className="flex items-center justify-center h-8 w-8 rounded-full bg-primary text-primary-foreground text-sm font-bold shrink-0">
           {question.questionOrder}
         </span>
         <div className="flex-1">
-          <p className="text-base font-medium text-gray-900 whitespace-pre-wrap">
+          <p className="text-base font-medium text-foreground whitespace-pre-wrap">
             {question.content}
           </p>
         </div>
@@ -125,7 +126,7 @@ export function QuestionDisplay({
                   'flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors',
                   isSelected
                     ? 'border-primary bg-primary/5'
-                    : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+                    : 'border-border hover:border-primary/30 hover:bg-muted'
                 )}
               >
                 <input
@@ -141,10 +142,10 @@ export function QuestionDisplay({
                   }}
                   className={cn(
                     'h-4 w-4 text-primary focus:ring-primary',
-                    question.allowMultipleSelection ? 'rounded border-gray-300' : ''
+                    question.allowMultipleSelection ? 'rounded border-border' : ''
                   )}
                 />
-                <span className="text-sm text-gray-700">{choice.content}</span>
+                <span className="text-sm text-foreground">{choice.content}</span>
               </label>
             )
           })}
@@ -174,7 +175,7 @@ export function QuestionDisplay({
                 <button
                   type="button"
                   onClick={() => onEssayImageChange?.(null)}
-                  className="absolute top-1.5 right-1.5 p-1.5 rounded-lg bg-white/90 text-red-500 hover:bg-red-50 shadow-sm border transition-colors"
+                  className="absolute top-1.5 right-1.5 p-1.5 rounded-lg bg-card/90 text-destructive hover:bg-destructive/10 shadow-sm border transition-colors"
                   title="Xóa ảnh"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -185,7 +186,7 @@ export function QuestionDisplay({
                 type="button"
                 onClick={() => essayImgRef.current?.click()}
                 disabled={uploadingEssayImg}
-                className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-gray-300 text-sm text-gray-500 hover:border-primary/50 hover:text-primary hover:bg-primary/5 transition-all disabled:opacity-50"
+                className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-border text-sm text-muted-foreground hover:border-primary/50 hover:text-primary hover:bg-primary/5 transition-all disabled:opacity-50"
               >
                 {uploadingEssayImg
                   ? <><Loader2 className="h-4 w-4 animate-spin" /> Đang tải ảnh lên...</>

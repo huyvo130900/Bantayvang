@@ -89,14 +89,9 @@ export function ForgotPasswordPage() {
   async function handleResetPassword(e: React.FormEvent) {
     e.preventDefault()
     setError('')
-    if (newPassword.length < 8) {
-      setError('Mật khẩu mới phải từ 8 ký tự trở lên')
-      return
-    }
-
-    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]/
-    if (!passwordRegex.test(newPassword)) {
-      setError('Mật khẩu phải chứa ít nhất 1 chữ thường, 1 chữ hoa, 1 số và 1 ký tự đặc biệt')
+    // TEMP: hạ yêu cầu mật khẩu xuống tối thiểu 6 ký tự để tiện demo/quay video.
+    if (newPassword.length < 6) {
+      setError('Mật khẩu mới phải từ 6 ký tự trở lên')
       return
     }
 
@@ -217,7 +212,7 @@ export function ForgotPasswordPage() {
                   <Input
                     id="newPassword"
                     type="password"
-                    placeholder="Ít nhất 8 ký tự, có hoa/thường/số/ký tự đặc biệt"
+                    placeholder="Ít nhất 6 ký tự"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     autoFocus

@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAppDispatch, useAppSelector } from '@/app/hooks'
+import { useAppDispatch, useAppSelector, useIsDeptManager } from '@/app/hooks'
 import { fetchActiveExams } from '@/features/exams/slice'
 import { gradingApi } from '../api'
 import { ExamResultsTable } from '../components/exam-results-table'
@@ -12,14 +12,23 @@ import { Download, RefreshCw, Eye, EyeOff, Building2, CalendarDays, PenLine } fr
 import { departmentApi } from '@/features/departments/api'
 import { examCampaignApi } from '@/features/ky-thi/api'
 import type { ExamCampaignDto } from '@/features/ky-thi/types'
-import { ROLES } from '@/lib/constants'
+import { toast } from '@/lib/toast'
+import { useConfirm } from '@/components/ui/confirm-dialog'
+import { Card } from '@/components/ui/card'
+import { EmptyState } from '@/components/ui/empty-state'
+import { PageHeader } from '@/components/ui/page-header'
+import { Badge } from '@/components/ui/badge'
+import { Pill, PillGroup } from '@/components/ui/pill'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 export function GradingPage({ preselectedExamId }: { preselectedExamId?: number }) {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
+  const confirm = useConfirm()
   const { exams } = useAppSelector((state) => state.exams)
   const currentUser = useAppSelector((state) => state.auth.user)
-  const isDeptManager = currentUser?.role === ROLES.DEPT_MANAGER || currentUser?.roleName === 'DeptManager'
+  const isDeptManager = useIsDeptManager()
   const myKhoa = currentUser?.deptManagerDeptName || currentUser?.department || null
 
   const [selectedKhoa, setSelectedKhoa] = useState<string | null>(isDeptManager && myKhoa ? myKhoa : null)
@@ -31,11 +40,6 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
   const [detailexamSubmissionId, setDetailexamSubmissionId] = useState<number | null>(null)
 
   const [togglingVisibility, setTogglingVisibility] = useState(false)
-  
-
-
-  const [successMsg, setSuccessMsg] = useState<string | null>(null)
-  const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   // Pending essay state
   const [activeTab, setActiveTab] = useState<'results' | 'pending-essay'>('results')
@@ -143,7 +147,6 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
   async function handleToggleKyThiVisibility() {
     if (!selectedExamCampaignId || examsInSelectedKyThi.length === 0) return
     setTogglingVisibility(true)
-    setErrorMsg(null)
     const nextState = !isAllPublished
     try {
       // Toggle visibility for each exam paper belonging to this ExamCampaign
@@ -159,18 +162,18 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
         loadKyThiResults(selectedExamCampaignId),
         dispatch(fetchActiveExams())
       ])
-      setSuccessMsg(nextState ? 'Đã bật công bố điểm cho toàn bộ kỳ thi' : 'Đã tắt công bố điểm cho toàn bộ kỳ thi')
-      setTimeout(() => setSuccessMsg(null), 3000)
+      toast.success(nextState ? 'Đã bật công bố điểm cho toàn bộ kỳ thi' : 'Đã tắt công bố điểm cho toàn bộ kỳ thi')
     } catch (err) {
       const msg = (err as any)?.response?.data?.message || 'Không thể công bố điểm'
-      setErrorMsg(msg)
+      toast.error(msg)
     } finally {
       setTogglingVisibility(false)
     }
   }
 
   async function handleRegrade(examSubmissionId: number) {
-    if (!window.confirm('Chấm lại bài thi này?')) return
+    const ok = await confirm({ title: 'Chấm lại bài thi này?' })
+    if (!ok) return
     try {
       await gradingApi.regrade(examSubmissionId)
       if (selectedExamCampaignId) {
@@ -195,110 +198,69 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between mb-2">
-        <h1 className="text-2xl font-bold text-gray-900">Kết quả & Chấm điểm</h1>
-      </div>
+      <PageHeader title="Kết quả & Chấm điểm" className="mb-2" />
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b">
-        <button
-          onClick={() => setActiveTab('results')}
-          className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors ${
-            activeTab === 'results'
-              ? 'border-blue-600 text-blue-700'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          📊 Xem kết quả theo kỳ thi
-        </button>
-        <button
-          onClick={() => { setActiveTab('pending-essay'); loadPendingEssay() }}
-          className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors ${
-            activeTab === 'pending-essay'
-              ? 'border-orange-500 text-orange-700'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          <PenLine className="h-4 w-4" />
-          Tự luận chờ chấm
-          {pendingEssays.length > 0 && (
-            <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-xs font-bold bg-orange-500 text-white">
-              {pendingEssays.length}
-            </span>
-          )}
-        </button>
-      </div>
-
-      {successMsg && (
-        <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-2.5 text-sm transition-all duration-300">
-          ✓ {successMsg}
-        </div>
-      )}
-
-      {errorMsg && (
-        <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-2.5 text-sm flex items-center justify-between transition-all duration-300">
-          <span>⚠️ {errorMsg}</span>
-          <button onClick={() => setErrorMsg(null)} className="ml-2 text-red-400 hover:text-red-600 font-bold">×</button>
-        </div>
-      )}
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => {
+          setActiveTab(v as 'results' | 'pending-essay')
+          if (v === 'pending-essay') loadPendingEssay()
+        }}
+      >
+        <TabsList className="h-auto w-full flex-wrap sm:h-10 sm:w-fit sm:flex-nowrap">
+          <TabsTrigger value="results" className="flex-1 whitespace-normal text-center sm:flex-none sm:whitespace-nowrap">📊 Xem kết quả theo kỳ thi</TabsTrigger>
+          <TabsTrigger value="pending-essay" className="flex-1 whitespace-normal text-center sm:flex-none sm:whitespace-nowrap gap-2">
+            <PenLine className="h-4 w-4" />
+            Tự luận chờ chấm
+            {pendingEssays.length > 0 && (
+              <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-xs font-bold bg-warning text-warning-foreground">
+                {pendingEssays.length}
+              </span>
+            )}
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {/* Admin: Tab lọc theo khoa */}
       {!isDeptManager && khoaList.length > 0 && (
-        <div className="flex items-center gap-2 mb-2 flex-wrap">
-          <Building2 className="h-4 w-4 text-gray-400 shrink-0" />
-          <span className="text-sm text-gray-500 font-medium">Khoa:</span>
-          <button
-            onClick={() => { setSelectedKhoa(null); setSelectedKyThiId(null) }}
-            className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
-              selectedKhoa === null
-                ? 'bg-blue-600 text-white border-blue-600'
-                : 'bg-white text-gray-600 border-gray-200 hover:border-blue-300 hover:text-blue-600'
-            }`}
-          >
+        <PillGroup className="mb-2">
+          <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
+          <span className="text-sm text-muted-foreground font-medium">Khoa:</span>
+          <Pill active={selectedKhoa === null} onClick={() => { setSelectedKhoa(null); setSelectedKyThiId(null) }}>
             Tất cả
-          </button>
+          </Pill>
           {khoaList.map((khoa) => (
-            <button
-              key={khoa}
-              onClick={() => { setSelectedKhoa(khoa); setSelectedKyThiId(null) }}
-              className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
-                selectedKhoa === khoa
-                  ? 'bg-blue-600 text-white border-blue-600'
-                  : 'bg-white text-gray-600 border-gray-200 hover:border-blue-300 hover:text-blue-600'
-              }`}
-            >
+            <Pill key={khoa} active={selectedKhoa === khoa} onClick={() => { setSelectedKhoa(khoa); setSelectedKyThiId(null) }}>
               {khoa}
-            </button>
+            </Pill>
           ))}
           {hasUnassigned && (
-            <button
-              onClick={() => { setSelectedKhoa('__unassigned__'); setSelectedKyThiId(null) }}
-              className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
-                selectedKhoa === '__unassigned__'
-                  ? 'bg-gray-700 text-white border-gray-700'
-                  : 'bg-white text-gray-400 border-gray-200 hover:border-gray-400'
-              }`}
-            >
+            <Pill active={selectedKhoa === '__unassigned__'} onClick={() => { setSelectedKhoa('__unassigned__'); setSelectedKyThiId(null) }}>
               Chưa gán khoa
-            </button>
+            </Pill>
           )}
-        </div>
+        </PillGroup>
       )}
 
       {/* Selector + Actions */}
-      <div className="flex flex-wrap items-center gap-3 bg-white p-4 rounded-xl border shadow-sm">
-        <select
-          className="h-10 rounded-lg border border-input bg-background px-3 text-sm min-w-[280px] focus:outline-none focus:ring-2 focus:ring-primary/30"
-          value={selectedExamCampaignId ?? ''}
-          onChange={(e) => setSelectedKyThiId(e.target.value ? Number(e.target.value) : null)}
+      <Card className="flex flex-wrap items-center gap-3 p-4">
+        <Select
+          value={selectedExamCampaignId != null ? String(selectedExamCampaignId) : '__none__'}
+          onValueChange={(v) => setSelectedKyThiId(v === '__none__' ? null : Number(v))}
         >
-          <option value="">— Chọn kỳ thi —</option>
-          {scopedKyThis.map((kt) => (
-            <option key={kt.id} value={kt.id}>
-              {kt.campaignCode} — {kt.campaignName}{kt.departmentNames.length > 0 ? ` [${kt.departmentNames.join(', ')}]` : kt.organizedBy ? ` [${kt.organizedBy}]` : ''}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger className="min-w-[280px]">
+            <SelectValue placeholder="— Chọn kỳ thi —" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__none__">— Chọn kỳ thi —</SelectItem>
+            {scopedKyThis.map((kt) => (
+              <SelectItem key={kt.id} value={String(kt.id)}>
+                {kt.campaignCode} — {kt.campaignName}{kt.departmentNames.length > 0 ? ` [${kt.departmentNames.join(', ')}]` : kt.organizedBy ? ` [${kt.organizedBy}]` : ''}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
         {selectedExamCampaignId && examsInSelectedKyThi.length > 0 && (
           <div className="flex gap-2 ml-auto flex-wrap">
@@ -309,7 +271,7 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
             {/* Toggle công bố toàn bộ kỳ thi */}
             <Button
               variant="outline" size="sm"
-              className={isAllPublished ? 'border-green-400 text-green-700 bg-green-50 hover:bg-green-100' : 'border-gray-300 text-gray-600 hover:bg-gray-50'}
+              className={isAllPublished ? 'border-success/40 text-success bg-success/10 hover:bg-success/15' : ''}
               disabled={togglingVisibility}
               onClick={handleToggleKyThiVisibility}
             >
@@ -318,23 +280,23 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
             </Button>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* Info: Trạng thái công bố & Tổng bài thi */}
       {selectedExamCampaignId && examsInSelectedKyThi.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className={`md:col-span-2 px-4 py-3 rounded-xl text-sm border flex items-center ${
             isAllPublished
-              ? 'bg-green-50 border-green-200 text-green-700'
-              : 'bg-yellow-50 border-yellow-200 text-yellow-700'
+              ? 'bg-success/10 border-success/30 text-success'
+              : 'bg-warning/15 border-warning/30 text-warning-text'
           }`}>
             {isAllPublished
               ? '✅ Điểm đã được công bố cho tất cả đề thi của kỳ thi này — thí sinh có thể xem kết quả.'
               : '⚠️ Kỳ thi này chưa được công bố hoặc một số đề chưa công bố. Thí sinh chưa thể xem đầy đủ kết quả.'}
           </div>
-          <div className="bg-blue-50/50 border border-blue-100 rounded-xl px-4 py-3 flex items-center justify-between shadow-sm">
-            <span className="text-sm font-semibold text-gray-700">Tổng bài thi của kỳ thi:</span>
-            <span className="text-xl font-extrabold text-blue-700 bg-white border border-blue-200/60 px-3.5 py-1 rounded-lg shadow-sm">
+          <div className="bg-info/5 border border-info/20 rounded-xl px-4 py-3 flex items-center justify-between shadow-sm">
+            <span className="text-sm font-semibold text-foreground/80">Tổng bài thi của kỳ thi:</span>
+            <span className="text-xl font-extrabold text-info bg-card border border-info/30 px-3.5 py-1 rounded-lg shadow-sm">
               {results.length}
             </span>
           </div>
@@ -344,41 +306,31 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
       {/* Content area */}
       {activeTab === 'pending-essay' ? (
         <div className="space-y-4">
-          <div className="flex items-center gap-4 bg-orange-50/50 p-1 rounded-lg w-fit border border-orange-100">
-            <button
-              onClick={() => { setPendingEssayFilter('ungraded'); loadPendingEssay(false) }}
-              className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                pendingEssayFilter === 'ungraded'
-                  ? 'bg-white text-orange-700 shadow-sm border border-orange-200'
-                  : 'text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              Chưa chấm
-            </button>
-            <button
-              onClick={() => { setPendingEssayFilter('graded'); loadPendingEssay(true) }}
-              className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                pendingEssayFilter === 'graded'
-                  ? 'bg-white text-orange-700 shadow-sm border border-orange-200'
-                  : 'text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              Đã chấm
-            </button>
-          </div>
+          <Tabs
+            value={pendingEssayFilter}
+            onValueChange={(v) => { setPendingEssayFilter(v as 'ungraded' | 'graded'); loadPendingEssay(v === 'graded') }}
+          >
+            <TabsList className="bg-warning/10 border border-warning/20 w-fit">
+              <TabsTrigger value="ungraded" className="data-[state=active]:bg-card data-[state=active]:text-warning-text data-[state=active]:border data-[state=active]:border-warning/30">
+                Chưa chấm
+              </TabsTrigger>
+              <TabsTrigger value="graded" className="data-[state=active]:bg-card data-[state=active]:text-warning-text data-[state=active]:border data-[state=active]:border-warning/30">
+                Đã chấm
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
 
           <div className="flex items-center justify-between">
-            <p className="text-sm text-orange-700 font-medium">
+            <p className="text-sm text-warning-text font-medium">
               {pendingEssays.length > 0
                 ? `Có ${pendingEssays.length} bài thi tự luận ${pendingEssayFilter === 'ungraded' ? 'đang chờ chấm' : 'đã chấm'}`
                 : `Không có bài thi nào ${pendingEssayFilter === 'ungraded' ? 'chờ chấm' : 'đã chấm'}`}
             </p>
             <div className="flex gap-2">
               {selectedExamCampaignId && pendingEssays.length > 0 && (
-                <Button 
-                  variant="default" 
-                  size="sm" 
-                  className="bg-blue-600 hover:bg-blue-700"
+                <Button
+                  variant="default"
+                  size="sm"
                   onClick={() => {
                     const url = isDeptManager ? '/dept-manager/grading/bulk' : '/admin/grading/bulk'
                     navigate(`${url}?examCampaignId=${selectedExamCampaignId}`)
@@ -402,13 +354,12 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
           />
         </div>
       ) : !selectedExamCampaignId ? (
-        <div className="text-center py-16 border-2 border-dashed rounded-xl text-gray-400 bg-white">
-          <CalendarDays className="h-14 w-14 mx-auto mb-3 opacity-30 text-gray-400" />
-          <p className="font-medium text-gray-500">Chọn kỳ thi để xem kết quả & chấm điểm</p>
+        <div className="rounded-xl border-2 border-dashed border-border">
+          <EmptyState icon={CalendarDays} title="Chọn kỳ thi để xem kết quả & chấm điểm" />
         </div>
       ) : examsInSelectedKyThi.length === 0 ? (
-        <div className="text-center py-16 border-2 border-dashed rounded-xl text-gray-400 bg-white">
-          <p className="font-medium text-gray-500">Kỳ thi này chưa có đề thi nào được tạo</p>
+        <div className="rounded-xl border-2 border-dashed border-border">
+          <EmptyState icon={CalendarDays} title="Kỳ thi này chưa có đề thi nào được tạo" />
         </div>
       ) : (
         <div className="space-y-6">
@@ -421,33 +372,27 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
             const isFullyGraded = hasSubmissions && allGradedCount === resultsForExam.length
 
             return (
-              <div key={exam.id} className="bg-white rounded-xl border shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
+              <Card key={exam.id} className="p-0 overflow-hidden transition-all duration-300 hover:shadow-md">
                 {/* ExamPaper Header */}
-                <div className="bg-gray-50 border-b px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="bg-muted/60 border-b border-border px-5 py-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-1">
-                    <h3 className="text-lg font-bold text-gray-900">
+                    <h3 className="text-lg font-bold text-foreground">
                       {exam.examPaperName}
                     </h3>
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="px-2 py-0.5 rounded bg-gray-200 text-gray-700 font-mono font-medium">
+                      <Badge variant="neutral" className="font-mono">
                         {exam.examPaperCode}
-                      </span>
+                      </Badge>
                       {exam.department && (
-                        <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-medium">
-                          🏢 {exam.department}
-                        </span>
+                        <Badge variant="info">🏢 {exam.department}</Badge>
                       )}
-                      <span className={`px-2 py-0.5 rounded font-semibold ${
-                        exam.isResultPublished ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'
-                      }`}>
+                      <Badge variant={exam.isResultPublished ? 'success' : 'neutral'}>
                         {exam.isResultPublished ? '👁 Đã công bố điểm' : '🔒 Chưa công bố điểm'}
-                      </span>
+                      </Badge>
                       {hasSubmissions && (
-                        <span className={`px-2 py-0.5 rounded font-semibold ${
-                          isFullyGraded ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                        }`}>
+                        <Badge variant={isFullyGraded ? 'success' : 'warning'}>
                           {isFullyGraded ? '✓ Đã chấm xong' : `Chưa chấm xong (${allGradedCount}/${resultsForExam.length} bài)`}
-                        </span>
+                        </Badge>
                       )}
                     </div>
                   </div>
@@ -463,7 +408,7 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
                 {/* ExamPaper Content */}
                 <div className="p-5">
                   {!hasSubmissions ? (
-                    <div className="text-center py-8 text-gray-400 text-sm">
+                    <div className="text-center py-8 text-muted-foreground text-sm">
                       Đề thi này chưa có bài làm nào nộp
                     </div>
                   ) : (
@@ -475,7 +420,7 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
                     />
                   )}
                 </div>
-              </div>
+              </Card>
             )
           })}
         </div>

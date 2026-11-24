@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
-import { useAppDispatch, useAppSelector } from '@/app/hooks'
+import { useAppDispatch, useAppSelector, useIsDeptManager } from '@/app/hooks'
 import { fetchQuestions, fetchQuestionTypes, setFilter } from '../slice'
 import { questionsApi } from '../api'
 import { departmentApi } from '@/features/departments/api'
@@ -11,19 +11,22 @@ import { ImportExcelDialog } from '../components/import-excel-dialog'
 import { ImportWordDialog } from '../components/import-word-dialog'
 import type { QuestionDto, QuestionFilterDto } from '../types'
 import type { CreateQuestionFormData } from '../schemas'
-import { ROLES } from '@/lib/constants'
 import { examCampaignApi } from '@/features/ky-thi/api'
 import { examsApiExtended } from '@/features/exams/api'
 import type { ExamCampaignDto } from '@/features/ky-thi/types'
 import type { ExamPaperDto } from '@/features/exams/types'
+import { toast } from '@/lib/toast'
+import { useConfirm } from '@/components/ui/confirm-dialog'
+import { PageHeader } from '@/components/ui/page-header'
 
 export function QuestionsPage() {
   const dispatch = useAppDispatch()
+  const confirm = useConfirm()
   const { questions, pagination, questionTypes, isLoading, filter } =
     useAppSelector((state) => state.questions)
   const currentUser = useAppSelector((state) => state.auth.user)
 
-  const isDeptManager = currentUser?.role === ROLES.DEPT_MANAGER || currentUser?.roleName === 'DeptManager'
+  const isDeptManager = useIsDeptManager()
   const isAdmin = !isDeptManager
   // Khoa của DeptManager: ưu tiên deptManagerDeptName, fallback department
   const myKhoa = currentUser?.deptManagerDeptName || currentUser?.department || null
@@ -36,7 +39,6 @@ export function QuestionsPage() {
   const [importWordOpen, setImportWordOpen] = useState(false)
   const [editingQuestion, setEditingQuestion] = useState<QuestionDto | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null)
 
   // BUG FIX #3: filterRef luôn giữ giá trị filter mới nhất,
   // tránh stale closure trong onSuccess của ImportExcelDialog.
@@ -85,11 +87,6 @@ export function QuestionsPage() {
     dispatch(fetchQuestions(filter))
   }, [dispatch, filter])
 
-  const showToast = (msg: string, ok = true) => {
-    setToast({ msg, ok })
-    setTimeout(() => setToast(null), 3500)
-  }
-
   const handleFilterChange = useCallback(
     (changes: Partial<QuestionFilterDto>) => {
       // DeptManager không được thay đổi department
@@ -117,13 +114,19 @@ export function QuestionsPage() {
 
   async function handleDelete(question: QuestionDto) {
     const preview = (question.content || '').slice(0, 60)
-    if (!window.confirm(`Xóa câu hỏi:\n"${preview}..."\n\nHành động này không thể hoàn tác.`)) return
+    const ok = await confirm({
+      title: 'Xóa câu hỏi này?',
+      description: `"${preview}..." — Hành động này không thể hoàn tác.`,
+      variant: 'destructive',
+      confirmText: 'Xóa',
+    })
+    if (!ok) return
     try {
       await questionsApi.delete(question.id)
-      showToast('Đã xóa câu hỏi thành công')
+      toast.success('Đã xóa câu hỏi thành công')
       dispatch(fetchQuestions(filterRef.current))
     } catch {
-      showToast('Không thể xóa câu hỏi này', false)
+      toast.error('Không thể xóa câu hỏi này')
     }
   }
 
@@ -137,17 +140,17 @@ export function QuestionsPage() {
 
       if (editingQuestion) {
         await questionsApi.update(editingQuestion.id, { ...submitData, id: editingQuestion.id })
-        showToast('Đã cập nhật câu hỏi')
+        toast.success('Đã cập nhật câu hỏi')
       } else {
         await questionsApi.create(submitData)
-        showToast('Đã tạo câu hỏi mới')
+        toast.success('Đã tạo câu hỏi mới')
       }
       setFormOpen(false)
       dispatch(fetchQuestions(filterRef.current))
     } catch (err: any) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
         || 'Có lỗi khi lưu câu hỏi'
-      showToast(msg, false)
+      toast.error(msg)
     } finally {
       setSubmitting(false)
     }
@@ -159,28 +162,24 @@ export function QuestionsPage() {
 
   return (
     <div>
-      {/* Toast */}
-      {toast && (
-        <div className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium transition-all ${toast.ok ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}`}>
-          {toast.ok ? '✓' : '⚠'} {toast.msg}
-        </div>
-      )}
-
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Ngân hàng câu hỏi</h1>
-          {isDeptManager && myKhoa && (
-            <p className="text-sm text-blue-600 mt-0.5">
-              📚 Khoa: <strong>{myKhoa}</strong> — Chỉ hiển thị câu hỏi của khoa bạn
-            </p>
-          )}
-          {pagination && (
-            <p className="text-sm text-gray-400 mt-0.5">
-              {pagination.totalRecords} câu hỏi · Trang {pagination.pageNumber}/{pagination.totalPages}
-            </p>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title="Ngân hàng câu hỏi"
+        className="mb-6"
+        description={
+          <>
+            {isDeptManager && myKhoa && (
+              <span className="block text-info">
+                📚 Khoa: <strong>{myKhoa}</strong> — Chỉ hiển thị câu hỏi của khoa bạn
+              </span>
+            )}
+            {pagination && (
+              <span className="block">
+                {pagination.totalRecords} câu hỏi · Trang {pagination.pageNumber}/{pagination.totalPages}
+              </span>
+            )}
+          </>
+        }
+      />
 
       <QuestionFilter
         filter={filter}
@@ -220,7 +219,7 @@ export function QuestionsPage() {
         onClose={() => setImportOpen(false)}
         onSuccess={() => {
           dispatch(fetchQuestions(filterRef.current))
-          showToast('Nhập câu hỏi thành công')
+          toast.success('Nhập câu hỏi thành công')
         }}
       />
 
@@ -229,7 +228,7 @@ export function QuestionsPage() {
         onOpenChange={setImportWordOpen}
         onSuccess={() => {
           dispatch(fetchQuestions(filterRef.current))
-          showToast('Nhập câu hỏi thành công')
+          toast.success('Nhập câu hỏi thành công')
         }}
       />
     </div>

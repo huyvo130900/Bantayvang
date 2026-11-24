@@ -1,6 +1,7 @@
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Search, Plus } from 'lucide-react'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useEffect, useState } from 'react'
 import { departmentApi } from '@/features/departments/api'
 import type { DepartmentDto } from '@/features/departments/types'
@@ -42,7 +43,7 @@ export function UserFilter({ filter, onFilterChange, onCreateClick, hideRoleFilt
   return (
     <div className="flex flex-wrap items-center gap-3 mb-4">
       <div className="relative flex-1 min-w-[200px] max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
           placeholder="Tìm kiếm theo tên, email..."
           className="pl-9"
@@ -53,60 +54,51 @@ export function UserFilter({ filter, onFilterChange, onCreateClick, hideRoleFilt
 
       {/* Lọc theo Khoa/Phòng */}
       {!hideRoleFilter && departments.length > 0 && (
-        <select
-          className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-          value={filter.department ?? ''}
-          onChange={(e) =>
-            onFilterChange({
-              department: e.target.value || undefined,
-              pageNumber: 1,
-            })
-          }
+        <Select
+          value={filter.department || '__all__'}
+          onValueChange={(v) => onFilterChange({ department: v === '__all__' ? undefined : v, pageNumber: 1 })}
         >
-          <option value="">Tất cả Khoa/Phòng</option>
-          {departments.map((d) => (
-            <option key={d.id} value={d.departmentName}>
-              {d.departmentName}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger className="w-auto"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">Tất cả Khoa/Phòng</SelectItem>
+            {departments.map((d) => (
+              <SelectItem key={d.id} value={d.departmentName}>
+                {d.departmentName}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       )}
 
       {!hideRoleFilter && (
-        <select
-          className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-          value={filter.roleId ?? ''}
-          onChange={(e) =>
-            onFilterChange({
-              roleId: e.target.value ? Number(e.target.value) : undefined,
-              pageNumber: 1,
-            })
-          }
+        <Select
+          value={filter.roleId != null ? String(filter.roleId) : '__all__'}
+          onValueChange={(v) => onFilterChange({ roleId: v === '__all__' ? undefined : Number(v), pageNumber: 1 })}
         >
-          {ROLES.map((r) => (
-            <option key={r.value} value={r.value}>
-              {r.label}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger className="w-auto"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {ROLES.map((r) => (
+              <SelectItem key={r.value} value={r.value === '' ? '__all__' : r.value}>
+                {r.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       )}
 
-      <select
-        className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-        value={filter.status === undefined ? '' : String(filter.status)}
-        onChange={(e) =>
-          onFilterChange({
-            status: e.target.value === '' ? undefined : e.target.value === 'true',
-            pageNumber: 1,
-          })
-        }
+      <Select
+        value={filter.status === undefined ? '__all__' : String(filter.status)}
+        onValueChange={(v) => onFilterChange({ status: v === '__all__' ? undefined : v === 'true', pageNumber: 1 })}
       >
-        {STATUS.map((s) => (
-          <option key={s.value} value={s.value}>
-            {s.label}
-          </option>
-        ))}
-      </select>
+        <SelectTrigger className="w-auto"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          {STATUS.map((s) => (
+            <SelectItem key={s.value} value={s.value === '' ? '__all__' : s.value}>
+              {s.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
 
       <Button onClick={onCreateClick} className="ml-auto">
         <Plus className="h-4 w-4 mr-1" />

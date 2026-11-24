@@ -6,12 +6,18 @@ import { KyThiFormDialog } from '../components/ky-thi-form-dialog'
 import { GenerateExamsDialog } from '../components/generate-exams-dialog'
 import { EligibilityDialog } from '../components/eligibility-dialog'
 import type { ExamCampaignDto, CreateKyThiDto } from '../types'
+import { STATUS_OPTIONS } from '../constants'
 import type { CreateKyThiFormData } from '../schemas'
 import { Button } from '@/components/ui/button'
 import { Plus, ArrowLeft, RefreshCw, Building2, Sparkles, Search, Users } from 'lucide-react'
-import { useAppDispatch, useAppSelector } from '@/app/hooks'
+import { useAppDispatch, useAppSelector, useIsDeptManager } from '@/app/hooks'
 import { fetchActiveExams } from '@/features/exams/slice'
-import { ROLES } from '@/lib/constants'
+import { toast } from '@/lib/toast'
+import { useConfirm } from '@/components/ui/confirm-dialog'
+import { PageHeader } from '@/components/ui/page-header'
+import { Pill, PillGroup } from '@/components/ui/pill'
+import { Card } from '@/components/ui/card'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 // Imports from exams feature
 import { ExamTable } from '@/features/exams/components/exam-table'
@@ -24,19 +30,14 @@ import type { ExamPaperDto } from '@/features/exams/types'
 import type { CreateExamFormData } from '@/features/exams/schemas'
 import { GradingPage } from '@/features/grading/pages/grading-page'
 
-const STATUS_OPTIONS = [
-  { value: 'DangChuanBi', label: 'Đang chuẩn bị' },
-  { value: 'DangDienRa', label: 'Đang diễn ra' },
-  { value: 'TamDung', label: 'Tạm dừng' },
-  { value: 'DaKetThuc', label: 'Đã kết thúc' },
-]
 
 export function KyThiPage() {
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
+  const confirm = useConfirm()
   const currentUser = useAppSelector((state) => state.auth.user)
 
-  const isDeptManager = currentUser?.role === ROLES.DEPT_MANAGER || currentUser?.roleName === 'DeptManager'
+  const isDeptManager = useIsDeptManager()
   const isAdmin = !isDeptManager
   const myKhoa = currentUser?.deptManagerDeptName || currentUser?.department || null
 
@@ -52,7 +53,11 @@ export function KyThiPage() {
 
 
   // Detail view state
-  const [selectedKyThi, setSelectedKyThi] = useState<ExamCampaignDto | null>(null)
+  // BUG FIX: derive from examCampaigns by id instead of holding a separate copy of the object -
+  // editing/changing status of the campaign used to refresh `examCampaigns` but leave this stale,
+  // so the open detail view kept showing the old name/status until the user left and re-entered.
+  const [selectedKyThiId, setSelectedKyThiId] = useState<number | null>(null)
+  const selectedKyThi = selectedKyThiId != null ? examCampaigns.find((k) => k.id === selectedKyThiId) ?? null : null
   const [exams, setExams] = useState<ExamPaperDto[]>([])
   const [loadingExams, setLoadingExams] = useState(false)
   const [examFormOpen, setExamFormOpen] = useState(false)
@@ -68,12 +73,18 @@ export function KyThiPage() {
   useEffect(() => {
     loadKyThis()
     dispatch(fetchActiveExams())
-  }, [dispatch, filterStatus]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [dispatch]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // BUG FIX: used to pass filterStatus to the API (server-side filter). If an admin opened a
+  // campaign's detail view and changed ITS status to something that no longer matched the active
+  // filter, the refetch would drop it out of examCampaigns entirely - since selectedKyThi is
+  // derived from examCampaigns, the detail view would vanish and silently bounce back to the list.
+  // Fetching everything once and filtering status client-side (like khoaFilter/searchQuery already
+  // do below) keeps the open campaign present regardless of the filter.
   async function loadKyThis() {
     setIsLoading(true)
     try {
-      const response = await examCampaignApi.getAll(filterStatus || undefined)
+      const response = await examCampaignApi.getAll()
       if (response.data.success && response.data.data) {
         setExamCampaigns(response.data.data)
       }
@@ -127,20 +138,26 @@ export function KyThiPage() {
       setEditingKyThi(null)
       loadKyThis()
     } catch (err: any) {
-      alert(err?.response?.data?.message || 'Có lỗi khi lưu kỳ thi')
+      toast.error(err?.response?.data?.message || 'Có lỗi khi lưu kỳ thi')
     } finally {
       setSubmitting(false)
     }
   }
 
   async function handleDeleteKyThi(examCampaign: ExamCampaignDto) {
-    if (!window.confirm(`Xóa kỳ thi "${examCampaign.campaignName}"? Tất cả đề thi bên trong cũng sẽ bị ảnh hưởng.`)) return
+    const ok = await confirm({
+      title: `Xóa kỳ thi "${examCampaign.campaignName}"?`,
+      description: 'Tất cả đề thi bên trong cũng sẽ bị ảnh hưởng.',
+      variant: 'destructive',
+      confirmText: 'Xóa',
+    })
+    if (!ok) return
     try {
       await examCampaignApi.delete(examCampaign.id)
       loadKyThis()
-      if (selectedKyThi?.id === examCampaign.id) setSelectedKyThi(null)
+      if (selectedKyThiId === examCampaign.id) setSelectedKyThiId(null)
     } catch {
-      alert('Không thể xóa kỳ thi này')
+      toast.error('Không thể xóa kỳ thi này')
     }
   }
 
@@ -148,16 +165,13 @@ export function KyThiPage() {
     try {
       await examCampaignApi.updateStatus(examCampaign.id, newStatus)
       loadKyThis()
-      if (selectedKyThi?.id === examCampaign.id) {
-        setSelectedKyThi((prev) => prev ? { ...prev, status: newStatus } : prev)
-      }
     } catch {
-      alert('Không thể đổi trạng thái')
+      toast.error('Không thể đổi trạng thái')
     }
   }
 
   const handleViewKyThi = (examCampaign: ExamCampaignDto) => {
-    setSelectedKyThi(examCampaign)
+    setSelectedKyThiId(examCampaign.id)
     loadExamsForKyThi(examCampaign.id)
   }
 
@@ -166,12 +180,13 @@ export function KyThiPage() {
     const isActive = exam.status === 'Active'
     const newStatus = isActive ? 'Inactive' : 'Active'
     const label = isActive ? 'Tắt' : 'Bật'
-    if (!window.confirm(`${label} đề thi "${exam.examPaperName}"?`)) return
+    const ok = await confirm({ title: `${label} đề thi "${exam.examPaperName}"?` })
+    if (!ok) return
     try {
       await examsApiExtended.updateStatus(exam.id, newStatus)
       if (selectedKyThi) loadExamsForKyThi(selectedKyThi.id)
     } catch {
-      alert('Không thể thay đổi trạng thái đề thi')
+      toast.error('Không thể thay đổi trạng thái đề thi')
     }
   }
 
@@ -181,17 +196,23 @@ export function KyThiPage() {
       await departmentApi.toggleExamVisibility(exam.id, { isResultPublished: newVal })
       if (selectedKyThi) loadExamsForKyThi(selectedKyThi.id)
     } catch {
-      alert('Không thể cập nhật trạng thái công bố')
+      toast.error('Không thể cập nhật trạng thái công bố')
     }
   }
 
   async function handleDeleteExam(exam: ExamPaperDto) {
-    if (!window.confirm(`Xóa đề thi "${exam.examPaperName}"? Hành động này không thể hoàn tác.`)) return
+    const ok = await confirm({
+      title: `Xóa đề thi "${exam.examPaperName}"?`,
+      description: 'Hành động này không thể hoàn tác.',
+      variant: 'destructive',
+      confirmText: 'Xóa',
+    })
+    if (!ok) return
     try {
       await examsApiExtended.delete(exam.id)
       if (selectedKyThi) loadExamsForKyThi(selectedKyThi.id)
     } catch {
-      alert('Không thể xóa đề thi này')
+      toast.error('Không thể xóa đề thi này')
     }
   }
 
@@ -206,12 +227,12 @@ export function KyThiPage() {
       const res = await examsApi.assignUsers({ examId, userIds, note })
       if (res.data.success) {
         setAssignOpen(false)
-        alert(`Đã phân công ${res.data.data ?? userIds.length} thí sinh`)
+        toast.success(`Đã phân công ${res.data.data ?? userIds.length} thí sinh`)
       } else {
-        alert(res.data.message || 'Phân công thất bại')
+        toast.error(res.data.message || 'Phân công thất bại')
       }
     } catch {
-      alert('Có lỗi khi phân công thí sinh')
+      toast.error('Có lỗi khi phân công thí sinh')
     } finally {
       setSubmitting(false)
     }
@@ -236,22 +257,27 @@ export function KyThiPage() {
       if (res.data.success) {
         setExamFormOpen(false)
         if (selectedKyThi) loadExamsForKyThi(selectedKyThi.id)
-        alert('Tạo đề thi thành công')
+        toast.success('Tạo đề thi thành công')
       } else {
-        alert(res.data.message || 'Tạo đề thi thất bại')
+        toast.error(res.data.message || 'Tạo đề thi thất bại')
       }
     } catch (err: any) {
-      alert(err?.response?.data?.message || 'Có lỗi xảy ra')
+      toast.error(err?.response?.data?.message || 'Có lỗi xảy ra')
     } finally {
       setSubmitting(false)
     }
   }
 
+  // Lọc theo trạng thái (client-side - xem BUG FIX ở loadKyThis phía trên)
+  const statusFilteredKyThis = filterStatus
+    ? examCampaigns.filter((k) => k.status === filterStatus)
+    : examCampaigns
+
   // Scope: DeptManager chỉ thấy kỳ thi có khoa mình quản lý trong danh sách khoa của kỳ thi
   // (1 kỳ thi giờ có thể gán cho 1-n khoa qua departmentIds thay vì đúng 1 khoa)
   const scopedKyThis = isDeptManager && currentUser?.deptManagerDeptId
-    ? examCampaigns.filter((k) => k.departmentIds.includes(currentUser.deptManagerDeptId!))
-    : examCampaigns
+    ? statusFilteredKyThis.filter((k) => k.departmentIds.includes(currentUser.deptManagerDeptId!))
+    : statusFilteredKyThis
 
   // Danh sách khoa duy nhất cho tab admin
   const khoaList = isAdmin
@@ -286,10 +312,10 @@ export function KyThiPage() {
               <ArrowLeft className="h-4 w-4" />
               Quay lại kỳ thi
             </Button>
-            <span className="text-gray-300">›</span>
+            <span className="text-muted-foreground">›</span>
             <div>
-              <h1 className="text-xl font-bold text-gray-900">Thống kê kết quả: {statsExam.examPaperName}</h1>
-              <p className="text-sm text-gray-500">Mã đề: {statsExam.examPaperCode}</p>
+              <h1 className="text-xl font-bold text-foreground">Thống kê kết quả: {statsExam.examPaperName}</h1>
+              <p className="text-sm text-muted-foreground">Mã đề: {statsExam.examPaperCode}</p>
             </div>
           </div>
           <GradingPage preselectedExamId={statsExam.id} />
@@ -300,29 +326,33 @@ export function KyThiPage() {
     return (
       <div>
         <div className="flex items-center gap-3 mb-6">
-          <Button variant="ghost" size="sm" onClick={() => { setSelectedKyThi(null); setStatsExam(null); }} className="gap-1">
+          <Button variant="ghost" size="sm" onClick={() => { setSelectedKyThiId(null); setStatsExam(null); }} className="gap-1">
             <ArrowLeft className="h-4 w-4" />
             Danh sách kỳ thi
           </Button>
-          <span className="text-gray-300">›</span>
+          <span className="text-muted-foreground">›</span>
           <div>
-            <h1 className="text-xl font-bold text-gray-900">{selectedKyThi.campaignName}</h1>
-            <p className="text-sm text-gray-500">
+            <h1 className="text-xl font-bold text-foreground">{selectedKyThi.campaignName}</h1>
+            <p className="text-sm text-muted-foreground">
               {selectedKyThi.campaignCode} • {selectedKyThi.accessMode === 'AssignedList'
                 ? 'Danh sách chỉ định'
                 : `Khoa: ${selectedKyThi.departmentNames.length > 0 ? selectedKyThi.departmentNames.join(', ') : 'Tất cả các khoa'}`}
             </p>
           </div>
           <div className="ml-auto flex items-center gap-2">
-            <select
-              value={selectedKyThi.status || ''}
-              onChange={(e) => handleChangeStatus(selectedKyThi, e.target.value)}
-              className="h-8 rounded-md border border-gray-200 bg-white px-2 text-xs"
+            <Select
+              value={selectedKyThi.status || STATUS_OPTIONS[0].value}
+              onValueChange={(v) => handleChangeStatus(selectedKyThi, v)}
             >
-              {STATUS_OPTIONS.map((s) => (
-                <option key={s.value} value={s.value}>{s.label}</option>
-              ))}
-            </select>
+              <SelectTrigger className="h-8 w-auto text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {STATUS_OPTIONS.map((s) => (
+                  <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Button size="sm" variant="outline" onClick={() => handleOpenEdit(selectedKyThi)}>
               Sửa kỳ thi
             </Button>
@@ -330,28 +360,28 @@ export function KyThiPage() {
         </div>
 
         {/* Exams list & Management */}
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden mb-6">
-          <div className="flex items-center justify-between p-5 border-b border-gray-100 bg-gray-50/50">
+        <Card className="p-0 overflow-hidden mb-6">
+          <div className="flex items-center justify-between p-5 border-b border-border bg-muted/40">
             <div>
-              <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+              <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
                 📋 Danh sách đề thi
               </h2>
-              <p className="text-xs text-gray-500 mt-0.5">Quản lý các đề thi trực thuộc kỳ thi này</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Quản lý các đề thi trực thuộc kỳ thi này</p>
             </div>
             <div className="flex items-center gap-2">
-              <Button size="sm" variant="outline" onClick={() => loadExamsForKyThi(selectedKyThi.id)} className="h-9 gap-1 text-gray-600">
+              <Button size="sm" variant="outline" onClick={() => loadExamsForKyThi(selectedKyThi.id)} className="h-9 gap-1">
                 <RefreshCw className="h-3.5 w-3.5" />
                 Làm mới
               </Button>
-              <Button size="sm" variant="outline" onClick={() => setEligibilityOpen(true)} className="h-9 gap-1 text-gray-600">
+              <Button size="sm" variant="outline" onClick={() => setEligibilityOpen(true)} className="h-9 gap-1">
                 <Users className="h-3.5 w-3.5" />
                 Ai được thi
               </Button>
-              <Button size="sm" variant="outline" onClick={() => setGenerateExamsOpen(true)} className="h-9 gap-1 text-blue-600 border-blue-200 hover:bg-blue-50/50">
+              <Button size="sm" variant="outline" onClick={() => setGenerateExamsOpen(true)} className="h-9 gap-1 text-info border-info/30 hover:bg-info/10">
                 <Sparkles className="h-3.5 w-3.5" />
                 Sinh đề ngẫu nhiên
               </Button>
-              <Button size="sm" onClick={() => setExamFormOpen(true)} className="h-9 gap-1 bg-blue-600 hover:bg-blue-700 text-white">
+              <Button size="sm" onClick={() => setExamFormOpen(true)} className="h-9 gap-1">
                 <Plus className="h-3.5 w-3.5" />
                 Tạo đề thủ công
               </Button>
@@ -360,13 +390,13 @@ export function KyThiPage() {
 
           <div className="p-5 space-y-4">
             <div className="relative max-w-xs">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <input
                 type="text"
                 placeholder="Tìm đề thi..."
                 value={examSearchQuery}
                 onChange={(e) => setExamSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all bg-white"
+                className="w-full pl-9 pr-4 py-2 border border-input rounded-lg text-sm placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all bg-background"
               />
             </div>
             <ExamTable
@@ -382,7 +412,7 @@ export function KyThiPage() {
             />
           </div>
 
-        </div>
+        </Card>
 
         <KyThiFormDialog
           key={editingKyThi?.id ?? 'new'}
@@ -404,7 +434,7 @@ export function KyThiPage() {
           examCampaign={selectedKyThi}
           onClose={() => setGenerateExamsOpen(false)}
           onSuccess={(msg) => {
-            alert(msg)
+            toast.success(msg)
             loadExamsForKyThi(selectedKyThi.id)
             loadKyThis()
           }}
@@ -436,41 +466,37 @@ export function KyThiPage() {
   // ---- LIST VIEW ----
   return (
     <div>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Kỳ thi</h1>
-          {isDeptManager && myKhoa && (
-            <p className="text-sm text-blue-600 mt-0.5">
+      <PageHeader
+        title="Kỳ thi"
+        className="mb-6"
+        description={
+          isDeptManager && myKhoa && (
+            <span className="text-info">
               🏆 Khoa: <strong>{myKhoa}</strong> — Chỉ hiển thị kỳ thi của khoa bạn
-            </p>
-          )}
-        </div>
-        <div className="flex gap-2 flex-wrap">
-          <Button variant="outline" size="sm" onClick={loadKyThis}>
-            <RefreshCw className="h-4 w-4 mr-1" />
-            Làm mới
-          </Button>
-          <Button onClick={handleOpenCreate}>
-            <Plus className="h-4 w-4 mr-1" />
-            Tạo kỳ thi
-          </Button>
-        </div>
-      </div>
+            </span>
+          )
+        }
+        actions={
+          <>
+            <Button variant="outline" size="sm" onClick={loadKyThis}>
+              <RefreshCw className="h-4 w-4 mr-1" />
+              Làm mới
+            </Button>
+            <Button onClick={handleOpenCreate}>
+              <Plus className="h-4 w-4 mr-1" />
+              Tạo kỳ thi
+            </Button>
+          </>
+        }
+      />
 
       {/* ===== ADMIN: Tab lọc theo Khoa ===== */}
       {isAdmin && khoaList.length > 0 && (
-        <div className="flex items-center gap-2 mb-4 flex-wrap">
-          <Building2 className="h-4 w-4 text-gray-400 shrink-0" />
-          <button
-            onClick={() => setKhoaFilter(null)}
-            className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
-              khoaFilter === null
-                ? 'bg-blue-600 text-white border-blue-600'
-                : 'bg-white text-gray-600 border-gray-200 hover:border-blue-300 hover:text-blue-600'
-            }`}
-          >
+        <PillGroup className="mb-4">
+          <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
+          <Pill active={khoaFilter === null} onClick={() => setKhoaFilter(null)}>
             Tất cả ({scopedKyThis.length})
-          </button>
+          </Pill>
           {khoaList.map((khoa) => {
             // BUG FIX: tab badge count still compared organizedBy (free-text) while the tabs
             // themselves and khoaFiltered were already migrated to departmentNames - a multi-
@@ -478,47 +504,43 @@ export function KyThiPage() {
             // a wrong (usually 0) count next to the tab that lists it.
             const count = scopedKyThis.filter((k) => k.departmentNames.includes(khoa)).length
             return (
-              <button
-                key={khoa}
-                onClick={() => setKhoaFilter(khoa)}
-                className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
-                  khoaFilter === khoa
-                    ? 'bg-blue-600 text-white border-blue-600'
-                    : 'bg-white text-gray-600 border-gray-200 hover:border-blue-300 hover:text-blue-600'
-                }`}
-              >
+              <Pill key={khoa} active={khoaFilter === khoa} onClick={() => setKhoaFilter(khoa)}>
                 {khoa} ({count})
-              </button>
+              </Pill>
             )
           })}
-        </div>
+        </PillGroup>
       )}
 
       {/* Filter trạng thái & Tìm kiếm */}
       <div className="flex flex-wrap items-center gap-3 mb-4">
-        <div className="relative flex-1 max-w-xs">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+        <div className="relative flex-1 min-w-[200px] max-w-xs">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
             type="text"
             placeholder="Tìm kiếm kỳ thi..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all bg-white"
+            className="w-full pl-9 pr-4 py-2 border border-input rounded-lg text-sm placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all bg-background"
           />
         </div>
 
-        <label className="text-sm text-gray-600">Lọc trạng thái:</label>
-        <select
-          value={filterStatus}
-          onChange={(e) => setFilterStatus(e.target.value)}
-          className="h-9 rounded-md border border-gray-200 px-2 text-sm bg-white"
+        <label className="text-sm text-muted-foreground">Lọc trạng thái:</label>
+        <Select
+          value={filterStatus || '__all__'}
+          onValueChange={(v) => setFilterStatus(v === '__all__' ? '' : v)}
         >
-          <option value="">Tất cả</option>
-          {STATUS_OPTIONS.map((s) => (
-            <option key={s.value} value={s.value}>{s.label}</option>
-          ))}
-        </select>
-        <span className="text-sm text-gray-400">{finalFilteredKyThis.length} kỳ thi</span>
+          <SelectTrigger className="h-9 w-auto text-sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">Tất cả</SelectItem>
+            {STATUS_OPTIONS.map((s) => (
+              <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <span className="text-sm text-muted-foreground">{finalFilteredKyThis.length} kỳ thi</span>
       </div>
 
       <KyThiTable

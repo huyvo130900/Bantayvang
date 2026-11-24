@@ -57,4 +57,19 @@ export function getClassification(score: number): string {
   return CLASSIFICATION.KHONG_DAT
 }
 
+// Badge variant đi kèm getClassification() - tách riêng để UI không tự định nghĩa lại
+// ngưỡng điểm 9/8/6.5/5 một lần nữa (từng gây lệch màu badge khi đổi ngưỡng chỉ ở 1 chỗ).
+// BUG FIX: "Khá" (6.5-7.9) từng dùng 'neutral' - cùng màu xám với badge "chưa có điểm"/"—"
+// ở các bảng kết quả, khiến học viên đạt loại Khá không phân biệt được với dòng thiếu dữ liệu.
+// Đổi sang 'outline' (có viền, không phải màu xám đặc) để có diện mạo riêng.
+export type ClassificationVariant = 'success' | 'info' | 'outline' | 'warning' | 'danger'
+
+export function getClassificationVariant(score: number): ClassificationVariant {
+  if (score >= 9.0) return 'success'
+  if (score >= 8.0) return 'info'
+  if (score >= 6.5) return 'outline'
+  if (score >= 5.0) return 'warning'
+  return 'danger'
+}
+
 export const MAX_CHEATING_WARNINGS = 6

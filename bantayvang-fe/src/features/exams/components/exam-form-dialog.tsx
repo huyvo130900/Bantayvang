@@ -5,7 +5,11 @@ import { createExamSchema, type CreateExamFormData } from '../schemas'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { BookOpen, Search, ChevronDown, ChevronUp, Download, AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { questionsApi } from '@/features/questions/api'
+import { toast } from '@/lib/toast'
 import type { QuestionDto } from '@/features/questions/types'
 import { useAppSelector } from '@/app/hooks'
 import { ROLES } from '@/lib/constants'
@@ -188,7 +192,7 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
       link.click()
       window.URL.revokeObjectURL(url)
     } catch {
-      alert('Không thể tải template')
+      toast.error('Không thể tải template')
     }
   }
 
@@ -408,13 +412,13 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-3xl max-h-[92vh] overflow-y-auto">
+    <Dialog open={open} onOpenChange={(o) => { if (!o && !isLoading && !isUploadingExcel) onClose() }}>
+      <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto p-0 gap-0" hideClose>
         <form onSubmit={form.handleSubmit(handleSubmit)}>
-          <div className="flex items-center justify-between p-4 border-b sticky top-0 bg-white z-10">
-            <h2 className="text-lg font-semibold">{isEditMode ? 'Cập nhật đề thi' : 'Tạo đề thi mới'}</h2>
+          <div className="flex items-center justify-between p-4 border-b sticky top-0 bg-card z-10">
+            <DialogTitle className="text-lg font-semibold">{isEditMode ? 'Cập nhật đề thi' : 'Tạo đề thi mới'}</DialogTitle>
             <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" onClick={onClose}>Hủy</Button>
+              <Button type="button" variant="outline" onClick={onClose} disabled={isLoading || isUploadingExcel}>Hủy</Button>
               <Button
                 type="submit"
                 disabled={
@@ -432,28 +436,31 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
           <div className="p-4 space-y-4">
           {/* Kỳ thi liên kết */}
           <div className="space-y-1">
-            <label className="text-sm font-medium text-gray-700">Kỳ thi liên kết *</label>
-            <select
-              {...form.register('examCampaignId', { 
-                valueAsNumber: true,
-                onChange: (e) => {
-                  const val = Number(e.target.value)
-                  if (val) {
-                    localStorage.setItem('bantayvang_last_kythi_id', String(val))
-                  }
+            <label className="text-sm font-medium text-foreground">Kỳ thi liên kết *</label>
+            <Select
+              value={selectedKyThiId ? String(selectedKyThiId) : '__none__'}
+              onValueChange={(v) => {
+                const val = v === '__none__' ? undefined : Number(v)
+                form.setValue('examCampaignId', val as number, { shouldValidate: true })
+                if (val) {
+                  localStorage.setItem('bantayvang_last_kythi_id', String(val))
                 }
-              })}
-              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+              }}
             >
-              <option value="">-- Chọn kỳ thi --</option>
-              {kyThiList.map((ky) => (
-                <option key={ky.id} value={ky.id}>
-                  {ky.tenKyThiText}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="-- Chọn kỳ thi --" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">-- Chọn kỳ thi --</SelectItem>
+                {kyThiList.map((ky) => (
+                  <SelectItem key={ky.id} value={String(ky.id)}>
+                    {ky.tenKyThiText}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             {form.formState.errors.examCampaignId && (
-              <p className="text-xs text-red-500">{form.formState.errors.examCampaignId.message}</p>
+              <p className="text-xs text-destructive">{form.formState.errors.examCampaignId.message}</p>
             )}
           </div>
 
@@ -529,16 +536,18 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
                       />
                     ) : (
                        isAdmin && (
-                        <select
-                          value={poolKhoa}
-                          onChange={(e) => { setPoolKhoa(e.target.value); setPoolPage(1); setSelectedIds([]) }}
-                          className="h-8 rounded border border-input bg-white px-2 text-xs"
+                        <Select
+                          value={poolKhoa || '__all__'}
+                          onValueChange={(v) => { setPoolKhoa(v === '__all__' ? '' : v); setPoolPage(1); setSelectedIds([]) }}
                         >
-                          <option value="">-- Chọn khoa/phòng --</option>
-                          {departments.map((dept) => (
-                            <option key={dept} value={dept}>{dept}</option>
-                          ))}
-                        </select>
+                          <SelectTrigger className="h-8 w-auto text-xs"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__all__">-- Chọn khoa/phòng --</SelectItem>
+                            {departments.map((dept) => (
+                              <SelectItem key={dept} value={dept}>{dept}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       )
                     )}
                     <div className="relative flex-1">
@@ -586,11 +595,10 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
                               isSelected ? 'bg-purple-50' : 'hover:bg-gray-50'
                             }`}
                           >
-                            <input
-                              type="checkbox"
+                            <Checkbox
+                              className="mt-0.5 shrink-0"
                               checked={isSelected}
-                              onChange={() => toggleSelectQuestion(q.id)}
-                              className="mt-0.5 shrink-0 accent-purple-600"
+                              onCheckedChange={() => toggleSelectQuestion(q.id)}
                             />
                             <div className="flex-1 min-w-0">
                               <p className="text-xs text-gray-800 line-clamp-2">{q.content}</p>
@@ -684,11 +692,9 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
 
                   <div className="space-y-3 pt-2 border-t border-purple-100">
                     <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-purple-800 select-none">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={themVaoNganHang}
-                        onChange={(e) => setThemVaoNganHang(e.target.checked)}
-                        className="rounded border-purple-300 text-purple-600 focus:ring-purple-500 h-4 w-4 cursor-pointer"
+                        onCheckedChange={(checked) => setThemVaoNganHang(checked === true)}
                       />
                       <span>Thêm đề vào ngân hàng câu hỏi</span>
                     </label>
@@ -706,17 +712,17 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
                             className="h-8 w-full rounded border border-gray-200 bg-gray-50 px-2 text-xs text-gray-500 cursor-not-allowed"
                           />
                         ) : (
-                          <select
-                            value={bankKhoa}
-                            onChange={(e) => setBankKhoa(e.target.value)}
-                            disabled={!!lockedKhoa}
-                            className="h-8 w-full rounded border border-purple-200 bg-white px-2 text-xs focus:outline-none focus:ring-1 focus:ring-purple-300 disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed"
-                          >
-                            <option value="Tất cả các khoa">Tất cả các khoa</option>
-                            {departments.map((dept) => (
-                              <option key={dept} value={dept}>{dept}</option>
-                            ))}
-                          </select>
+                          <Select value={bankKhoa || 'Tất cả các khoa'} onValueChange={setBankKhoa} disabled={!!lockedKhoa}>
+                            <SelectTrigger className="h-8 w-full text-xs border-purple-200 focus:ring-purple-300">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="Tất cả các khoa">Tất cả các khoa</SelectItem>
+                              {departments.map((dept) => (
+                                <SelectItem key={dept} value={dept}>{dept}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         )}
                       </div>
                     )}
@@ -802,7 +808,7 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
 
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

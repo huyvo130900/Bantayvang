@@ -21,13 +21,6 @@ export const authApi = {
 
   validateToken: () => apiClient.get<ApiResponse<User>>('/auth/validate'),
 
-  // Xác thực email bằng OTP (dùng khi đăng ký dự thi - thí sinh ngoại)
-  sendEmailVerificationCode: (email: string) =>
-    apiClient.post<ApiResponse>('/auth/send-verification-code', { email }),
-
-  verifyEmailCode: (email: string, code: string) =>
-    apiClient.post<ApiResponse>('/auth/verify-email-code', { email, code }),
-
   // Quên mật khẩu bằng OTP
   forgotPassword: (email: string) =>
     apiClient.post<ApiResponse>('/auth/request-reset', JSON.stringify(email), {

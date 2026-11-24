@@ -5,6 +5,8 @@ import { Search, Plus, Upload, Building2, ChevronDown, Check } from 'lucide-reac
 import type { QuestionFilterDto, LoaicauhoiDto } from '../types'
 import type { ExamCampaignDto } from '@/features/ky-thi/types'
 import type { ExamPaperDto } from '@/features/exams/types'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Checkbox } from '@/components/ui/checkbox'
 
 interface QuestionFilterProps {
   filter: QuestionFilterDto
@@ -61,7 +63,7 @@ export function QuestionFilter({
       <div className="flex flex-wrap items-center gap-3">
         {/* Tìm kiếm */}
         <div className="relative flex-1 min-w-[200px] max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Tìm kiếm câu hỏi..."
             className="pl-9"
@@ -79,20 +81,20 @@ export function QuestionFilter({
                 setIsOpen(!isOpen)
                 setSearchQuery('')
               }}
-              className="h-10 px-3 py-2 flex items-center justify-between gap-2 rounded-md border border-input bg-background text-sm text-gray-700 hover:bg-accent hover:text-accent-foreground min-w-[180px] max-w-[220px] text-left transition-all"
+              className="h-10 px-3 py-2 flex items-center justify-between gap-2 rounded-md border border-input bg-background text-sm text-foreground hover:bg-accent hover:text-accent-foreground min-w-[180px] max-w-[220px] text-left transition-all"
             >
               <div className="flex items-center gap-2 truncate">
-                <Building2 className="h-4 w-4 text-gray-400 shrink-0" />
+                <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
                 <span className="truncate">{selectedKhoa || 'Tất cả khoa'}</span>
               </div>
-              <ChevronDown className="h-4 w-4 text-gray-400 shrink-0" />
+              <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
             </button>
 
             {isOpen && (
-              <div className="absolute left-0 mt-1 z-50 w-64 bg-white rounded-md border shadow-lg max-h-60 overflow-hidden flex flex-col">
-                <div className="p-2 border-b">
+              <div className="absolute left-0 mt-1 z-50 w-64 bg-popover text-popover-foreground rounded-md border border-border shadow-lg max-h-60 overflow-hidden flex flex-col">
+                <div className="p-2 border-b border-border">
                   <div className="relative">
-                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                     <input
                       type="text"
                       placeholder="Tìm khoa..."
@@ -112,12 +114,12 @@ export function QuestionFilter({
                       onFilterChange({ department: undefined, showDuplicatesOnly: false, pageNumber: 1 })
                       setIsOpen(false)
                     }}
-                    className={`w-full px-3 py-1.5 flex items-center justify-between text-left hover:bg-gray-100 transition-colors ${
-                      !selectedKhoa ? 'bg-blue-50 text-blue-600 font-medium' : 'text-gray-700'
+                    className={`w-full px-3 py-1.5 flex items-center justify-between text-left hover:bg-muted transition-colors ${
+                      !selectedKhoa ? 'bg-info/10 text-info font-medium' : 'text-foreground'
                     }`}
                   >
                     <span>Tất cả khoa</span>
-                    {!selectedKhoa && <Check className="h-4 w-4 text-blue-600" />}
+                    {!selectedKhoa && <Check className="h-4 w-4 text-info" />}
                   </button>
 
                   {/* Options: Danh sách khoa đã lọc */}
@@ -129,17 +131,17 @@ export function QuestionFilter({
                         onFilterChange({ department: khoa, pageNumber: 1 })
                         setIsOpen(false)
                       }}
-                      className={`w-full px-3 py-1.5 flex items-center justify-between text-left hover:bg-gray-100 transition-colors truncate ${
-                        selectedKhoa === khoa ? 'bg-blue-50 text-blue-600 font-medium' : 'text-gray-700'
+                      className={`w-full px-3 py-1.5 flex items-center justify-between text-left hover:bg-muted transition-colors truncate ${
+                        selectedKhoa === khoa ? 'bg-info/10 text-info font-medium' : 'text-foreground'
                       }`}
                     >
                       <span className="truncate">{khoa}</span>
-                      {selectedKhoa === khoa && <Check className="h-4 w-4 text-blue-600 shrink-0" />}
+                      {selectedKhoa === khoa && <Check className="h-4 w-4 text-info shrink-0" />}
                     </button>
                   ))}
 
                   {filteredKhoa.length === 0 && (
-                    <div className="px-3 py-2 text-xs text-gray-400 text-center">
+                    <div className="px-3 py-2 text-xs text-muted-foreground text-center">
                       Không tìm thấy khoa phù hợp
                     </div>
                   )}
@@ -150,82 +152,80 @@ export function QuestionFilter({
         )}
 
         {/* Lọc theo loại câu hỏi */}
-        <select
-          className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-          value={filter.questionCategoryId ?? ''}
-          onChange={(e) =>
-            onFilterChange({ questionCategoryId: e.target.value ? Number(e.target.value) : undefined, pageNumber: 1 })
-          }
+        <Select
+          value={filter.questionCategoryId != null ? String(filter.questionCategoryId) : '__all__'}
+          onValueChange={(v) => onFilterChange({ questionCategoryId: v === '__all__' ? undefined : Number(v), pageNumber: 1 })}
         >
-          <option value="">Tất cả loại</option>
-          {questionTypes.map((t) => (
-            <option key={t.id} value={t.id}>{t.categoryName}</option>
-          ))}
-        </select>
+          <SelectTrigger className="w-auto"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">Tất cả loại</SelectItem>
+            {questionTypes.map((t) => (
+              <SelectItem key={t.id} value={String(t.id)}>{t.categoryName}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
         {/* Lọc theo mức độ khó */}
-        <select
-          className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-          value={filter.difficulty ?? ''}
-          onChange={(e) =>
-            onFilterChange({ difficulty: e.target.value || undefined, pageNumber: 1 })
-          }
+        <Select
+          value={filter.difficulty || '__all__'}
+          onValueChange={(v) => onFilterChange({ difficulty: v === '__all__' ? undefined : v, pageNumber: 1 })}
         >
-          <option value="">Tất cả mức độ</option>
-          <option value="Dễ">Dễ</option>
-          <option value="Trung bình">Trung bình</option>
-          <option value="Khó">Khó</option>
-        </select>
+          <SelectTrigger className="w-auto"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">Tất cả mức độ</SelectItem>
+            <SelectItem value="Dễ">Dễ</SelectItem>
+            <SelectItem value="Trung bình">Trung bình</SelectItem>
+            <SelectItem value="Khó">Khó</SelectItem>
+          </SelectContent>
+        </Select>
 
         {/* Lọc theo kỳ thi */}
-        <select
-          className="h-10 rounded-md border border-input bg-background px-3 text-sm max-w-[180px]"
-          value={filter.examCampaignId ?? ''}
-          onChange={(e) =>
-            onFilterChange({ examCampaignId: e.target.value ? Number(e.target.value) : undefined, pageNumber: 1 })
-          }
+        <Select
+          value={filter.examCampaignId != null ? String(filter.examCampaignId) : '__all__'}
+          onValueChange={(v) => onFilterChange({ examCampaignId: v === '__all__' ? undefined : Number(v), pageNumber: 1 })}
         >
-          <option value="">Tất cả kỳ thi</option>
-          {kyThiList.map((kt) => (
-            <option key={kt.id} value={kt.id}>{kt.campaignName}</option>
-          ))}
-        </select>
+          <SelectTrigger className="w-auto max-w-[180px]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">Tất cả kỳ thi</SelectItem>
+            {kyThiList.map((kt) => (
+              <SelectItem key={kt.id} value={String(kt.id)}>{kt.campaignName}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
         {/* Lọc theo đề thi */}
-        <select
-          className="h-10 rounded-md border border-input bg-background px-3 text-sm max-w-[180px]"
-          value={filter.examPaperId ?? ''}
-          onChange={(e) =>
-            onFilterChange({ examPaperId: e.target.value ? Number(e.target.value) : undefined, pageNumber: 1 })
-          }
+        <Select
+          value={filter.examPaperId != null ? String(filter.examPaperId) : '__all__'}
+          onValueChange={(v) => onFilterChange({ examPaperId: v === '__all__' ? undefined : Number(v), pageNumber: 1 })}
         >
-          <option value="">Tất cả đề thi</option>
-          {deThiList
-            .filter((dt) => !filter.examCampaignId || dt.examCampaignId === filter.examCampaignId)
-            .map((dt) => (
-              <option key={dt.id} value={dt.id}>{dt.examPaperName || dt.examPaperCode}</option>
-            ))}
-        </select>
+          <SelectTrigger className="w-auto max-w-[180px]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">Tất cả đề thi</SelectItem>
+            {deThiList
+              .filter((dt) => !filter.examCampaignId || dt.examCampaignId === filter.examCampaignId)
+              .map((dt) => (
+                <SelectItem key={dt.id} value={String(dt.id)}>{dt.examPaperName || dt.examPaperCode}</SelectItem>
+              ))}
+          </SelectContent>
+        </Select>
 
         {/* Lọc trùng lặp - Chỉ hiển thị khi chọn 1 khoa nhất định */}
         {!!filter.department && (
-          <label className="flex items-center gap-2 cursor-pointer text-sm text-gray-700 bg-gray-50/50 border px-3 h-10 rounded-md hover:bg-gray-100 transition-colors select-none">
-            <input
-              type="checkbox"
-              className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 h-4 w-4 cursor-pointer"
+          <label className="flex items-center gap-2 cursor-pointer text-sm text-foreground bg-muted/50 border border-input px-3 h-10 rounded-md hover:bg-muted transition-colors select-none">
+            <Checkbox
               checked={filter.showDuplicatesOnly || false}
-              onChange={(e) => onFilterChange({ showDuplicatesOnly: e.target.checked, pageNumber: 1 })}
+              onCheckedChange={(checked) => onFilterChange({ showDuplicatesOnly: checked === true, pageNumber: 1 })}
             />
             <span className="font-medium">Chỉ hiển thị trùng lặp</span>
           </label>
         )}
 
         <div className="ml-auto flex gap-2">
-          <Button variant="outline" onClick={onImportClick} className="text-emerald-700 border-emerald-200 hover:bg-emerald-50">
+          <Button variant="outline" onClick={onImportClick} className="text-success border-success/30 hover:bg-success/10">
             <Upload className="h-4 w-4 mr-1" />
             Nhập từ Excel
           </Button>
-          <Button variant="outline" onClick={onImportWordClick} className="text-blue-700 border-blue-200 hover:bg-blue-50">
+          <Button variant="outline" onClick={onImportWordClick} className="text-info border-info/30 hover:bg-info/10">
             <Upload className="h-4 w-4 mr-1" />
             Nhập từ Word
           </Button>

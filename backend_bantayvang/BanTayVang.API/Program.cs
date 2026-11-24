@@ -213,6 +213,18 @@ builder.Services.AddRateLimiter(options =>
 });
 
 
+// PERF: nén response. Các endpoint danh sách của app này trả JSON khá lớn (kết quả theo kỳ thi,
+// danh sách người dùng/câu hỏi, audit log tới 500 dòng) - JSON nén rất tốt, thường còn ~15-20%.
+// Bật cả cho HTTPS vì API chỉ phục vụ JSON do chính frontend gọi bằng Bearer token, không trả
+// nội dung bí mật lẫn dữ liệu do kẻ tấn công chèn trong cùng một response (điều kiện gây ra các
+// tấn công kiểu BREACH).
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProvider>();
+    options.Providers.Add<Microsoft.AspNetCore.ResponseCompression.GzipCompressionProvider>();
+});
+
 // Add Health Checks
 builder.Services.AddHealthChecks();
 
@@ -580,6 +592,48 @@ using (var scope = app.Services.CreateScope())
             startupLogger.LogWarning(idxEx, "Could not verify/create UX_ExamAssignments_User_Exam (non-fatal, continuing startup).");
         }
 
+        // PERF: index cho các cột được WHERE/ORDER BY ở gần như mọi truy vấn. Trước đây DB chỉ
+        // có index FK do EF sinh theo quy ước, cộng 4 unique index ở trên - nên mọi lần lọc theo
+        // Status / Department / RoleId / IsRead hay sắp xếp theo SubmitTime đều là quét bảng.
+        // Thêm ở đây (không phải bằng migration) vì Database.Migrate() không bao giờ được gọi
+        // trong project này - xem các khối ALTER TABLE phía trên.
+        // Tạo phòng thủ: mỗi index một lần thử, lỗi thì chỉ cảnh báo chứ không làm sập startup.
+        var perfIndexes = new (string Name, string Table, string Definition)[]
+        {
+            // Lọc "InProgress"/"Completed" + sắp xếp theo thời gian nộp (dashboard, thống kê, giám sát)
+            ("IX_ExamSubmissions_Status_SubmitTime", "ExamSubmissions", "ON [ExamSubmissions](Status, SubmitTime DESC)"),
+            // Danh sách người dùng: luôn kèm IsDeleted (global query filter) + lọc vai trò/khoa
+            ("IX_Users_IsDeleted_RoleId_Department", "Users", "ON [Users](IsDeleted, RoleId, Department)"),
+            // Ngân hàng câu hỏi lọc theo khoa, luôn kèm IsDeleted
+            ("IX_Questions_IsDeleted_Department", "Questions", "ON [Questions](IsDeleted, Department)"),
+            // Đề thi lọc theo khoa + trạng thái
+            ("IX_ExamPapers_Department_Status", "ExamPapers", "ON [ExamPapers](Department, Status)"),
+            // Nhật ký thao tác: luôn sắp xếp mới nhất trước, lọc theo khoa
+            ("IX_AuditLogs_ActionTime", "AuditLogs", "ON [AuditLogs](ActionTime DESC)"),
+            // Đếm thông báo chưa đọc (chuông thông báo gọi liên tục)
+            ("IX_Notifications_UserId_IsRead", "Notifications", "ON [Notifications](UserId, IsRead)"),
+            // Tra/xoá đáp án theo (bài làm, câu hỏi) khi lưu bài và khi nộp bài
+            ("IX_SubmissionDetails_Submission_Question", "SubmissionDetails", "ON [SubmissionDetails](ExamSubmissionId, QuestionId)"),
+        };
+
+        foreach (var idx in perfIndexes)
+        {
+            try
+            {
+                await context.Database.ExecuteSqlRawAsync($@"
+                    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = '{idx.Name}' AND object_id = OBJECT_ID('{idx.Table}'))
+                    BEGIN
+                        CREATE INDEX {idx.Name} {idx.Definition};
+                    END
+                ");
+            }
+            catch (Exception idxEx)
+            {
+                var startupLogger = services.GetRequiredService<ILogger<Program>>();
+                startupLogger.LogWarning(idxEx, "Could not verify/create {IndexName} (non-fatal, continuing startup).", idx.Name);
+            }
+        }
+
         // 2. Ensure an Admin user exists in the system
         var adminExists = await context.Users.AnyAsync(u => u.RoleId == 1);
         if (!adminExists)
@@ -611,6 +665,9 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+
+// Nén phải nằm sớm trong pipeline để bọc được response của các middleware phía sau.
+app.UseResponseCompression();
 
 app.UseCors("AllowAll");
 

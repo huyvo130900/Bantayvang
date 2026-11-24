@@ -69,6 +69,9 @@ namespace BanTayVang.API.Services.Impl.Auth
             }
         }
 
+        // TEMP: độ mạnh mật khẩu hạ xuống chỉ còn yêu cầu tối thiểu 6 ký tự để tiện demo/quay video
+        // (trước đây bắt buộc 8+ ký tự kèm hoa/thường/số/ký tự đặc biệt). Cần khôi phục lại rule
+        // đầy đủ (comment cũ đã lưu bên dưới) trước khi triển khai thật.
         public PasswordValidationResult ValidatePasswordStrength(string password)
         {
             var result = new PasswordValidationResult();
@@ -79,6 +82,17 @@ namespace BanTayVang.API.Services.Impl.Auth
                 return result;
             }
 
+            if (password.Length < 6)
+            {
+                result.Errors.Add("Mật khẩu phải có ít nhất 6 ký tự");
+            }
+
+            result.StrengthScore = password.Length >= 6 ? 100 : 0;
+            result.IsValid = result.Errors.Count == 0;
+
+            return result;
+
+            /* RULE ĐẦY ĐỦ (khôi phục khi triển khai thật):
             var score = 0;
 
             // Length check (minimum 8, recommended 12+)
@@ -123,6 +137,7 @@ namespace BanTayVang.API.Services.Impl.Auth
             result.IsValid = result.Errors.Count == 0 && result.StrengthScore >= 70;
 
             return result;
+            */
         }
 
         public string GenerateSecurePassword(int length = 16)

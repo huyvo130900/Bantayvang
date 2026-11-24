@@ -1,6 +1,19 @@
 import { Button } from '@/components/ui/button'
-import { Edit, ShieldCheck, ShieldOff, KeyRound, Trash2 } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
+import { EmptyState } from '@/components/ui/empty-state'
+import {
+  TableContainer,
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@/components/ui/table'
+import { Edit, ShieldCheck, ShieldOff, KeyRound, Trash2, Users as UsersIcon } from 'lucide-react'
 import type { UserDto } from '../types'
+import { Checkbox } from '@/components/ui/checkbox'
 
 interface UserTableProps {
   users: UserDto[]
@@ -19,9 +32,9 @@ interface UserTableProps {
 export function UserTable({ users, isLoading, onEdit, onToggleStatus, onResetPassword, onDelete, onRestore, onHardDelete, selectedIds = [], onSelectId, onSelectAll }: UserTableProps) {
   if (isLoading) {
     return (
-      <div className="space-y-2 rounded-lg border overflow-hidden">
+      <div className="space-y-2 rounded-xl border border-border overflow-hidden p-2">
         {[1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="h-14 bg-gray-50 animate-pulse border-b" />
+          <Skeleton key={i} className="h-12 w-full" />
         ))}
       </div>
     )
@@ -29,75 +42,73 @@ export function UserTable({ users, isLoading, onEdit, onToggleStatus, onResetPas
 
   if (users.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 text-gray-400 border-2 border-dashed rounded-xl">
-        <span className="text-4xl mb-3">👤</span>
-        <p className="font-medium text-gray-500">Không tìm thấy người dùng nào</p>
-        <p className="text-sm mt-1">Thử thay đổi bộ lọc hoặc tạo tài khoản mới</p>
+      <div className="rounded-xl border-2 border-dashed border-border">
+        <EmptyState
+          icon={UsersIcon}
+          title="Không tìm thấy người dùng nào"
+          description="Thử thay đổi bộ lọc hoặc tạo tài khoản mới"
+        />
       </div>
     )
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border shadow-sm">
-      <table className="w-full text-sm">
-        <thead className="bg-gray-50 border-b">
-          <tr>
-            <th className="px-4 py-3 text-left w-10">
-              <input 
-                type="checkbox" 
-                className="w-4 h-4 text-primary rounded border-gray-300 focus:ring-primary cursor-pointer"
+    <TableContainer>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-10">
+              <Checkbox
                 checked={users.length > 0 && selectedIds.length === users.length}
-                onChange={(e) => onSelectAll?.(e.target.checked)}
+                onCheckedChange={(checked) => onSelectAll?.(checked === true)}
               />
-            </th>
-            <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">Họ tên</th>
-            <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">Username</th>
-            <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">Khoa/Phòng</th>
-            <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">Số điện thoại</th>
-            <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">Email</th>
-            <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">Vai trò</th>
-            <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">Trạng thái</th>
-            <th className="px-4 py-3 text-right font-medium text-gray-600 whitespace-nowrap">Thao tác</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
+            </TableHead>
+            <TableHead>Họ tên</TableHead>
+            <TableHead>Username</TableHead>
+            <TableHead>Khoa/Phòng</TableHead>
+            <TableHead>Số điện thoại</TableHead>
+            <TableHead>Email</TableHead>
+            <TableHead>Vai trò</TableHead>
+            <TableHead>Trạng thái</TableHead>
+            <TableHead className="text-right">Thao tác</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {users.map((user) => (
-            <tr key={user.id} className="hover:bg-gray-50 transition-colors">
-              <td className="px-4 py-3">
-                <input 
-                  type="checkbox" 
-                  className="w-4 h-4 text-primary rounded border-gray-300 focus:ring-primary cursor-pointer"
+            <TableRow key={user.id}>
+              <TableCell>
+                <Checkbox
                   checked={selectedIds.includes(user.id)}
-                  onChange={(e) => onSelectId?.(user.id, e.target.checked)}
+                  onCheckedChange={(checked) => onSelectId?.(user.id, checked === true)}
                 />
-              </td>
-              <td className="px-4 py-3">
-                <p className="font-medium text-gray-900">{user.fullName || '—'}</p>
+              </TableCell>
+              <TableCell>
+                <p className="font-medium text-foreground">{user.fullName || '—'}</p>
                 {user.employeeCode && (
-                  <p className="text-xs text-gray-400">{user.employeeCode}</p>
+                  <p className="text-xs text-muted-foreground">{user.employeeCode}</p>
                 )}
-              </td>
-              <td className="px-4 py-3 text-gray-600">{user.username}</td>
-              <td className="px-4 py-3 text-xs">
+              </TableCell>
+              <TableCell className="text-muted-foreground">{user.username}</TableCell>
+              <TableCell className="text-xs">
                 {user.roleId === 5 && user.deptManagerDeptName ? (
-                  <span className="text-blue-700 font-medium">{user.deptManagerDeptName}</span>
+                  <span className="text-info font-medium">{user.deptManagerDeptName}</span>
                 ) : (
-                  <span className="text-gray-600">{user.department || '—'}</span>
+                  <span className="text-muted-foreground">{user.department || '—'}</span>
                 )}
-              </td>
-              <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{user.phoneNumber || '—'}</td>
-              <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{user.email || '—'}</td>
-              <td className="px-4 py-3">
+              </TableCell>
+              <TableCell className="text-muted-foreground whitespace-nowrap">{user.phoneNumber || '—'}</TableCell>
+              <TableCell className="text-muted-foreground whitespace-nowrap">{user.email || '—'}</TableCell>
+              <TableCell>
                 <RoleBadge role={user.roleName} />
-              </td>
-              <td className="px-4 py-3">
+              </TableCell>
+              <TableCell>
                 {user.isDeleted ? (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700">Đã xóa</span>
+                  <Badge variant="danger">Đã xóa</Badge>
                 ) : (
                   <StatusBadge active={user.status} />
                 )}
-              </td>
-              <td className="px-4 py-3">
+              </TableCell>
+              <TableCell>
                 <div className="flex items-center justify-end gap-0.5">
                   {user.isDeleted ? (
                     <>
@@ -107,7 +118,7 @@ export function UserTable({ users, isLoading, onEdit, onToggleStatus, onResetPas
                           size="icon"
                           title="Khôi phục tài khoản"
                           onClick={() => onRestore(user)}
-                          className="h-8 w-8 text-gray-400 hover:text-green-600"
+                          className="h-8 w-8 text-muted-foreground hover:text-success"
                         >
                           <ShieldCheck className="h-4 w-4" />
                         </Button>
@@ -118,7 +129,7 @@ export function UserTable({ users, isLoading, onEdit, onToggleStatus, onResetPas
                           size="icon"
                           title="Xóa vĩnh viễn"
                           onClick={() => onHardDelete(user)}
-                          className="h-8 w-8 text-gray-400 hover:text-red-600"
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -131,7 +142,7 @@ export function UserTable({ users, isLoading, onEdit, onToggleStatus, onResetPas
                         size="icon"
                         title="Sửa thông tin"
                         onClick={() => onEdit(user)}
-                        className="h-8 w-8 text-gray-400 hover:text-yellow-600"
+                        className="h-8 w-8 text-muted-foreground hover:text-warning"
                       >
                         <Edit className="h-4 w-4" />
                       </Button>
@@ -140,12 +151,12 @@ export function UserTable({ users, isLoading, onEdit, onToggleStatus, onResetPas
                         size="icon"
                         title={user.status ? 'Vô hiệu hóa' : 'Kích hoạt'}
                         onClick={() => onToggleStatus(user)}
-                        className="h-8 w-8 text-gray-400 hover:text-blue-600"
+                        className="h-8 w-8 text-muted-foreground hover:text-info"
                       >
                         {user.status ? (
-                          <ShieldOff className="h-4 w-4 text-orange-500" />
+                          <ShieldOff className="h-4 w-4 text-warning" />
                         ) : (
-                          <ShieldCheck className="h-4 w-4 text-green-500" />
+                          <ShieldCheck className="h-4 w-4 text-success" />
                         )}
                       </Button>
                       <Button
@@ -153,7 +164,7 @@ export function UserTable({ users, isLoading, onEdit, onToggleStatus, onResetPas
                         size="icon"
                         title="Đặt lại mật khẩu"
                         onClick={() => onResetPassword(user)}
-                        className="h-8 w-8 text-gray-400 hover:text-blue-600"
+                        className="h-8 w-8 text-muted-foreground hover:text-info"
                       >
                         <KeyRound className="h-4 w-4" />
                       </Button>
@@ -163,7 +174,7 @@ export function UserTable({ users, isLoading, onEdit, onToggleStatus, onResetPas
                           size="icon"
                           title="Xóa tài khoản"
                           onClick={() => onDelete(user)}
-                          className="h-8 w-8 text-gray-400 hover:text-red-600"
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -171,43 +182,39 @@ export function UserTable({ users, isLoading, onEdit, onToggleStatus, onResetPas
                     </>
                   )}
                 </div>
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </TableBody>
+      </Table>
+    </TableContainer>
   )
 }
 
 function RoleBadge({ role }: { role: string | null }) {
-  const config: Record<string, { color: string; label: string }> = {
-    Admin: { color: 'bg-red-100 text-red-700', label: 'Admin' },
-    DeptManager: { color: 'bg-blue-100 text-blue-700', label: 'Quản lý Khoa' },
-    Student: { color: 'bg-green-100 text-green-700', label: 'Thí sinh' },
-    ThiSinhNgoai: { color: 'bg-orange-100 text-orange-700', label: 'Thí sinh ngoài' },
+  const config: Record<string, { variant: 'danger' | 'info' | 'success' | 'warning' | 'neutral'; label: string }> = {
+    Admin: { variant: 'danger', label: 'Admin' },
+    DeptManager: { variant: 'info', label: 'Quản lý Khoa' },
+    Student: { variant: 'success', label: 'Thí sinh' },
+    ThiSinhNgoai: { variant: 'warning', label: 'Thí sinh ngoài' },
     // Obsolete — keep for backward compat display
-    Teacher: { color: 'bg-gray-100 text-gray-500', label: 'Teacher (cũ)' },
-    Supervisor: { color: 'bg-gray-100 text-gray-500', label: 'Supervisor (cũ)' },
+    Teacher: { variant: 'neutral', label: 'Teacher (cũ)' },
+    Supervisor: { variant: 'neutral', label: 'Supervisor (cũ)' },
   }
-  const { color, label } = config[role || ''] || { color: 'bg-gray-100 text-gray-700', label: role || 'Unknown' }
-  return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${color}`}>
-      {label}
-    </span>
-  )
+  const { variant, label } = config[role || ''] || { variant: 'neutral' as const, label: role || 'Unknown' }
+  return <Badge variant={variant}>{label}</Badge>
 }
 
 function StatusBadge({ active }: { active: boolean | null }) {
   return active ? (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700">
-      <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
+    <Badge variant="success">
+      <span className="w-1.5 h-1.5 rounded-full bg-success" />
       Hoạt động
-    </span>
+    </Badge>
   ) : (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">
-      <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
+    <Badge variant="neutral">
+      <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground" />
       Vô hiệu
-    </span>
+    </Badge>
   )
 }

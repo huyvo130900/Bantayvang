@@ -241,21 +241,21 @@ namespace BanTayVang.API.Services.Impl.Exams
                         };
                     }
 
-                    // Lưu thứ tự câu hỏi đã chọn vào SubmissionDetail (placeholder, chưa có đáp án)
-                    for (int i = 0; i < selectedQuestions.Count; i++)
+                    // Lưu thứ tự câu hỏi đã chọn vào SubmissionDetail (placeholder, chưa có đáp án).
+                    // PERF: trước đây gọi AddAsync trong vòng lặp - AddAsync commit ngay mỗi dòng
+                    // nên đề 40 câu = 40 round-trip + 40 transaction riêng, nhân với số thí sinh
+                    // cùng bấm "vào thi" một lúc. Giờ chèn cả lô trong 1 lần SaveChanges.
+                    var placeholders = selectedQuestions.Select(q => new SubmissionDetail
                     {
-                        var placeholder = new SubmissionDetail
-                        {
-                            ExamSubmissionId = examSubmission.Id,
-                            QuestionId = selectedQuestions[i].QuestionId,
-                            SelectedOptionId = null,
-                            EssayAnswer = null,
-                            AnswerTime = null,
-                            IsSaved = false,
-                            ScoreObtained = null
-                        };
-                        await _submissionDetailRepository.AddAsync(placeholder);
-                    }
+                        ExamSubmissionId = examSubmission.Id,
+                        QuestionId = q.QuestionId,
+                        SelectedOptionId = null,
+                        EssayAnswer = null,
+                        AnswerTime = null,
+                        IsSaved = false,
+                        ScoreObtained = null
+                    }).ToList();
+                    await _submissionDetailRepository.AddRangeAsync(placeholders);
 
                     await _securityService.LogSecurityEventAsync("EXAM_SESSION_STARTED",
                         $"User {userId} started exam session {examSubmission.Id} for exam {examPaper.ExamPaperCode} with {selectedQuestions.Count} questions",

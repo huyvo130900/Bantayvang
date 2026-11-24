@@ -3,6 +3,7 @@ import { examsApiExtended } from '../api'
 import type { ExamPaperDto, ExamPreviewDtoFE } from '../types'
 import { Button } from '@/components/ui/button'
 import { X, Printer, CheckCircle2, Clock, FileQuestion, RefreshCw } from 'lucide-react'
+import { Dialog, DialogContent, DialogClose, DialogTitle } from '@/components/ui/dialog'
 
 interface Props {
   exam: ExamPaperDto | null
@@ -243,17 +244,17 @@ export function ExamPreviewModal({ exam, onClose }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col">
+    <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
+      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 gap-0" hideClose>
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b shrink-0">
           <div>
-            <h2 className="text-lg font-bold text-gray-900">{exam.examPaperName}</h2>
-            <div className="flex items-center gap-4 mt-1 text-xs text-gray-500">
-              <span className="font-mono bg-gray-100 px-2 py-0.5 rounded">{exam.examPaperCode}</span>
+            <DialogTitle className="text-lg font-bold text-foreground">{exam.examPaperName}</DialogTitle>
+            <div className="flex items-center gap-4 mt-1 text-xs text-muted-foreground">
+              <span className="font-mono bg-muted px-2 py-0.5 rounded">{exam.examPaperCode}</span>
               <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {exam.durationMinutes} phút</span>
               <span className="flex items-center gap-1"><FileQuestion className="h-3 w-3" /> {preview?.questions?.length ?? exam.totalQuestions} câu</span>
-              {exam.department && <span className="text-blue-600">{exam.department}</span>}
+              {exam.department && <span className="text-info">{exam.department}</span>}
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -292,7 +293,9 @@ export function ExamPreviewModal({ exam, onClose }: Props) {
               )}
             </Button>
 
-            <Button variant="ghost" size="icon" onClick={onClose}><X className="h-5 w-5" /></Button>
+            <DialogClose asChild>
+              <Button variant="ghost" size="icon"><X className="h-5 w-5" /></Button>
+            </DialogClose>
           </div>
         </div>
 
@@ -360,11 +363,11 @@ export function ExamPreviewModal({ exam, onClose }: Props) {
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3 border-t bg-gray-50 text-xs text-gray-400 shrink-0 flex items-center justify-between">
+        <div className="px-6 py-3 border-t bg-muted text-xs text-muted-foreground shrink-0 flex items-center justify-between">
           <span>Đáp án đúng được đánh dấu màu xanh lá · Chỉ hiển thị cho Admin và Quản lý Khoa</span>
           {preview && <span>{preview.questions.length} câu hỏi</span>}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

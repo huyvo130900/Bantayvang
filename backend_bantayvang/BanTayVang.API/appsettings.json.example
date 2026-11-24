@@ -28,8 +28,8 @@
     "SmtpHost": "smtp.gmail.com",
     "SmtpPort": 587,
     "SmtpUsername": "your-email@gmail.com",
-    "SmtpPassword": "your-app-password",
-    "FromEmail": "noreply@bantayvang.vn",
+    "SmtpPassword": "your-16-char-gmail-app-password",
+    "FromEmail": "your-email@gmail.com",
     "FromName": "Hệ thống Kiểm tra nội bộ",
     "UseSsl": true,
     "EnableEmailSending": false

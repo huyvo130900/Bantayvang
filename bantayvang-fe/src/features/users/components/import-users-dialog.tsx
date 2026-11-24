@@ -2,6 +2,8 @@ import { useRef, useState } from 'react'
 import { usersApiExtended as usersApi } from '../api'
 import { Button } from '@/components/ui/button'
 import { X, Upload, Download, CheckCircle, AlertTriangle, FileSpreadsheet } from 'lucide-react'
+import { toast } from '@/lib/toast'
+import { Dialog, DialogContent, DialogClose, DialogTitle } from '@/components/ui/dialog'
 
 interface ImportResult {
   success: number
@@ -72,7 +74,7 @@ export function ImportUsersDialog({ open, onClose, onSuccess }: ImportUsersDialo
       a.click()
       window.URL.revokeObjectURL(url)
     } catch {
-      alert('Không thể tải file mẫu')
+      toast.error('Không thể tải file mẫu')
     }
   }
 
@@ -85,17 +87,19 @@ export function ImportUsersDialog({ open, onClose, onSuccess }: ImportUsersDialo
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-md flex flex-col max-h-[90vh] overflow-hidden">
+    <Dialog open={open} onOpenChange={(o) => !o && !importing && handleClose()}>
+      <DialogContent className="max-w-md max-h-[90vh] p-0 gap-0 overflow-hidden flex flex-col" hideClose>
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b shrink-0 bg-gray-50/50">
+        <div className="flex items-center justify-between p-4 border-b shrink-0 bg-muted/50">
           <div className="flex items-center gap-2">
-            <FileSpreadsheet className="h-5 w-5 text-green-600" />
-            <h2 className="text-lg font-semibold text-gray-800">Nhập tài khoản từ file Excel</h2>
+            <FileSpreadsheet className="h-5 w-5 text-success" />
+            <DialogTitle className="text-lg font-semibold text-foreground">Nhập tài khoản từ file Excel</DialogTitle>
           </div>
-          <Button variant="ghost" size="icon" onClick={handleClose} className="rounded-full hover:bg-gray-200">
-            <X className="h-4 w-4" />
-          </Button>
+          <DialogClose asChild>
+            <Button variant="ghost" size="icon">
+              <X className="h-4 w-4" />
+            </Button>
+          </DialogClose>
         </div>
 
         {/* Content body (Scrollable) */}
@@ -231,7 +235,7 @@ export function ImportUsersDialog({ open, onClose, onSuccess }: ImportUsersDialo
             </Button>
           )}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

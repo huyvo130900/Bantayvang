@@ -39,7 +39,10 @@ export const updateUserSchema = z.object({
   department: z.string().max(100).optional().or(z.literal('')),
   email: z.union([z.string().email('Email không hợp lệ'), z.literal('')]).optional(),
   phoneNumber: z.string().max(20, 'Số điện thoại tối đa 20 ký tự').optional().or(z.literal('')),
-  roleId: z.number().min(1).max(5),
+  // BUG FIX: capped at 5, silently excluding roleId 6 (ThiSinhNgoai) even though the Vai trò
+  // Select offers it in edit mode too - saving any user with/into that role failed validation
+  // with zero visible error (the Field below also didn't surface roleId errors - fixed together).
+  roleId: z.number().min(1).max(6),
   deptManagerDeptId: z.number().optional().nullable(),
   status: z.boolean(),
 }).superRefine((data, ctx) => {
@@ -53,10 +56,12 @@ export const updateUserSchema = z.object({
   }
 })
 
+// TEMP: hạ yêu cầu mật khẩu xuống chỉ còn tối thiểu 6 ký tự để tiện demo/quay video (khớp với
+// PasswordService.ValidatePasswordStrength bên BE). Khôi phục rule đầy đủ trước khi triển khai thật.
 export const resetPasswordSchema = z.object({
   newPassword: z
     .string()
-    .min(6, 'Mật khẩu tối thiểu 6 ký tự')
+    .min(6, 'Mật khẩu phải từ 6 ký tự trở lên')
     .max(100, 'Mật khẩu tối đa 100 ký tự'),
 })
 

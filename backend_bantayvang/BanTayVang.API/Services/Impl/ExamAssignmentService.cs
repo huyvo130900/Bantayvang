@@ -21,11 +21,11 @@ namespace BanTayVang.API.Services.Impl
         {
             try
             {
+                // Include() bị EF bỏ qua khi có Select() projection (chỉ sinh cảnh báo log) -
+                // bản thân projection đã tự join sang Exam/User, nên bỏ 2 dòng Include vô ích.
                 var assignments = await _context.ExamAssignments
                     .IgnoreQueryFilters()
                     .Where(a => a.ExamId == examId && a.IsActive)
-                    .Include(a => a.Exam)
-                    .Include(a => a.User)
                     .Select(a => new ExamAssignmentDto
                     {
                         Id = a.Id,
@@ -71,21 +71,45 @@ namespace BanTayVang.API.Services.Impl
             try
             {
                 var assignments = await _context.ExamAssignments
+                    .AsNoTracking()
                     .IgnoreQueryFilters()
                     .Where(a => a.UserId == userId && a.IsActive)
                     .Include(a => a.Exam)
                     .Include(a => a.User)
                     .ToListAsync();
 
+                // PERF: trước đây mỗi dòng phân công tốn 1 truy vấn tìm bài làm, cộng 1 truy vấn
+                // nữa lấy MinPassQuestions của kỳ thi - thí sinh được giao 20 đề = tới 40 truy vấn
+                // phụ, mà trang "Phòng chờ thi" còn tự gọi lại mỗi 30 giây. Giờ nạp trước cả hai
+                // trong 2 truy vấn rồi tra trong bộ nhớ.
+                var assignedExamIds = assignments.Select(a => a.ExamId).Distinct().ToList();
+
+                var submissionsByExamPaper = (await _context.ExamSubmissions
+                        .AsNoTracking()
+                        .Where(b => b.UserId == userId && b.ExamPaperId != null && assignedExamIds.Contains(b.ExamPaperId.Value))
+                        .ToListAsync())
+                    .GroupBy(b => b.ExamPaperId!.Value)
+                    // Giữ đúng lựa chọn cũ: bài làm có StartTime mới nhất
+                    .ToDictionary(g => g.Key, g => g.OrderByDescending(b => b.StartTime).First());
+
+                var campaignIds = submissionsByExamPaper.Values
+                    .Where(b => b.ExamCampaignId.HasValue)
+                    .Select(b => b.ExamCampaignId!.Value)
+                    .Distinct()
+                    .ToList();
+
+                var minPassByCampaign = campaignIds.Count == 0
+                    ? new Dictionary<int, int?>()
+                    : await _context.Set<ExamCampaign>()
+                        .AsNoTracking()
+                        .Where(c => campaignIds.Contains(c.Id))
+                        .ToDictionaryAsync(c => c.Id, c => c.MinPassQuestions);
+
                 var result = new List<ExamAssignmentDto>();
 
                 foreach (var a in assignments)
                 {
-                    // Tìm bài thi đã làm (nếu có)
-                    var examSubmission = await _context.ExamSubmissions
-                        .Where(b => b.UserId == userId && b.ExamPaperId == a.ExamId)
-                        .OrderByDescending(b => b.StartTime)
-                        .FirstOrDefaultAsync();
+                    submissionsByExamPaper.TryGetValue(a.ExamId, out var examSubmission);
 
                     var status = "Pending";
                     int? examSubmissionId = null;
@@ -131,10 +155,7 @@ namespace BanTayVang.API.Services.Impl
                         int? campaignMinPassQuestions = null;
                         if (examSubmission.ExamCampaignId.HasValue)
                         {
-                            campaignMinPassQuestions = await _context.Set<ExamCampaign>()
-                                .Where(c => c.Id == examSubmission.ExamCampaignId.Value)
-                                .Select(c => c.MinPassQuestions)
-                                .FirstOrDefaultAsync();
+                            minPassByCampaign.TryGetValue(examSubmission.ExamCampaignId.Value, out campaignMinPassQuestions);
                         }
                         datYeuCau = PassRuleHelper.ComputePass(examSubmission.CorrectAnswers, campaignMinPassQuestions, a.Exam?.MinPassQuestions);
 

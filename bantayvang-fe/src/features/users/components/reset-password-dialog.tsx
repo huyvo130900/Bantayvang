@@ -6,6 +6,7 @@ import type { UserDto } from '../types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { X } from 'lucide-react'
+import { Dialog, DialogContent, DialogClose, DialogTitle } from '@/components/ui/dialog'
 
 interface ResetPasswordDialogProps {
   open: boolean
@@ -46,35 +47,39 @@ export function ResetPasswordDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-sm">
+    <Dialog open={open} onOpenChange={(o) => { if (!o && !isLoading) onClose() }}>
+      <DialogContent className="max-w-sm p-0 gap-0" hideClose>
         <div className="flex items-center justify-between p-4 border-b">
-          <h2 className="text-lg font-semibold">Reset mật khẩu</h2>
-          <Button variant="ghost" size="icon" onClick={onClose}>
-            <X className="h-4 w-4" />
-          </Button>
+          <DialogTitle className="text-lg font-semibold">Reset mật khẩu</DialogTitle>
+          <DialogClose asChild>
+            <Button variant="ghost" size="icon">
+              <X className="h-4 w-4" />
+            </Button>
+          </DialogClose>
         </div>
 
         <form onSubmit={handleSubmit(handleFormSubmit)} className="p-4 space-y-4">
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-muted-foreground">
             Đặt lại mật khẩu cho: <strong>{user.fullName || user.username}</strong>
           </p>
 
           <div className="space-y-1">
-            <label className="text-sm font-medium text-gray-700">Mật khẩu mới</label>
+            <label className="text-sm font-medium text-foreground">Mật khẩu mới</label>
             <Input
               {...register('newPassword')}
               type="password"
               placeholder="Nhập mật khẩu mới"
               autoComplete="new-password"
             />
-            {errors.newPassword && (
-              <p className="text-xs text-red-500">{errors.newPassword.message}</p>
+            {errors.newPassword ? (
+              <p className="text-xs text-destructive">{errors.newPassword.message}</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">Ít nhất 6 ký tự</p>
             )}
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>
               Hủy
             </Button>
             <Button type="submit" disabled={isLoading}>
@@ -82,7 +87,7 @@ export function ResetPasswordDialog({
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

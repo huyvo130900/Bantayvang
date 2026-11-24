@@ -25,30 +25,8 @@ import {
 import { useAppSelector } from '@/app/hooks'
 import { ROLES } from '@/lib/constants'
 import { formatDate } from '@/lib/utils'
-
-interface StatCardProps {
-  icon: React.ElementType
-  label: string
-  value: number | string
-  sub?: string
-  color?: string
-  bgColor?: string
-}
-
-function StatCard({ icon: Icon, label, value, sub, color = 'text-green-600', bgColor = 'bg-green-50' }: StatCardProps) {
-  return (
-    <div className="bg-white rounded-lg border border-gray-200 p-4 flex items-start gap-3 shadow-sm">
-      <div className={`p-2 rounded-lg ${bgColor}`}>
-        <Icon className={`h-5 w-5 ${color}`} />
-      </div>
-      <div>
-        <p className="text-sm text-gray-500">{label}</p>
-        <p className="text-2xl font-bold text-gray-900">{value}</p>
-        {sub && <p className="text-xs text-gray-400 mt-0.5">{sub}</p>}
-      </div>
-    </div>
-  )
-}
+import { PageHeader } from '@/components/ui/page-header'
+import { StatCard } from '@/components/ui/stat-card'
 
 // --- Admin Dashboard ---
 function AdminDashboard() {
@@ -78,74 +56,74 @@ function AdminDashboard() {
     return (
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 animate-pulse">
         {Array.from({ length: 10 }).map((_, i) => (
-          <div key={i} className="bg-gray-100 rounded-lg h-24" />
+          <div key={i} className="bg-muted rounded-lg h-24" />
         ))}
       </div>
     )
   }
 
   if (!dashboard) {
-    return <p className="text-gray-500">Không thể tải dữ liệu dashboard</p>
+    return <p className="text-muted-foreground">Không thể tải dữ liệu dashboard</p>
   }
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         <StatCard icon={Users} label="Người dùng" value={dashboard.totalUsers} sub={`${dashboard.activeUsers} hoạt động`} />
-        <StatCard icon={FileQuestion} label="Câu hỏi" value={dashboard.totalQuestions} bgColor="bg-green-50" color="text-green-600" />
-        <StatCard icon={ClipboardList} label="Đề thi" value={dashboard.totalExams} sub={`${dashboard.activeExams} đang mở`} bgColor="bg-blue-50" color="text-blue-600" />
-        <StatCard icon={Award} label="Bài thi" value={dashboard.totalSubmissions} sub={`${dashboard.completedExams} hoàn thành`} bgColor="bg-purple-50" color="text-purple-600" />
-        <StatCard icon={AlertTriangle} label="Cảnh báo gian lận" value={dashboard.totalCheatingWarnings} bgColor="bg-orange-50" color="text-orange-600" />
+        <StatCard icon={FileQuestion} label="Câu hỏi" value={dashboard.totalQuestions} bgColor="bg-success/10" color="text-success" />
+        <StatCard icon={ClipboardList} label="Đề thi" value={dashboard.totalExams} sub={`${dashboard.activeExams} đang mở`} bgColor="bg-info/10" color="text-info" />
+        <StatCard icon={Award} label="Bài thi" value={dashboard.totalSubmissions} sub={`${dashboard.completedExams} hoàn thành`} bgColor="bg-purple-50 dark:bg-purple-950/40" color="text-purple-600 dark:text-purple-400" />
+        <StatCard icon={AlertTriangle} label="Cảnh báo gian lận" value={dashboard.totalCheatingWarnings} bgColor="bg-warning/15" color="text-warning-text" />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white rounded-lg border border-gray-200 p-5 shadow-sm">
+        <div className="bg-card rounded-lg border border-border p-5 shadow-sm">
           <div className="flex items-center gap-2 mb-3">
             <TrendingUp className="h-4 w-4 text-primary" />
-            <h3 className="font-semibold text-gray-800">Điểm trung bình</h3>
+            <h3 className="font-semibold text-foreground">Điểm trung bình</h3>
           </div>
           <p className="text-4xl font-bold text-primary">{dashboard.averageScore.toFixed(1)}</p>
-          <p className="text-xs text-gray-400 mt-1">Toàn hệ thống</p>
+          <p className="text-xs text-muted-foreground mt-1">Toàn hệ thống</p>
         </div>
-        <div className="bg-white rounded-lg border border-gray-200 p-5 shadow-sm">
+        <div className="bg-card rounded-lg border border-border p-5 shadow-sm">
           <div className="flex items-center gap-2 mb-3">
-            <Activity className="h-4 w-4 text-blue-600" />
-            <h3 className="font-semibold text-gray-800">Đang diễn ra</h3>
+            <Activity className="h-4 w-4 text-info" />
+            <h3 className="font-semibold text-foreground">Đang diễn ra</h3>
           </div>
-          <p className="text-4xl font-bold text-blue-600">{dashboard.inProgressExams}</p>
-          <p className="text-xs text-gray-400 mt-1">Bài thi đang làm</p>
+          <p className="text-4xl font-bold text-info">{dashboard.inProgressExams}</p>
+          <p className="text-xs text-muted-foreground mt-1">Bài thi đang làm</p>
         </div>
-        <div className="bg-white rounded-lg border border-gray-200 p-5 shadow-sm">
+        <div className="bg-card rounded-lg border border-border p-5 shadow-sm">
           <div className="flex items-center gap-2 mb-3">
-            <CheckCircle className="h-4 w-4 text-green-600" />
-            <h3 className="font-semibold text-gray-800">Hoàn thành</h3>
+            <CheckCircle className="h-4 w-4 text-success" />
+            <h3 className="font-semibold text-foreground">Hoàn thành</h3>
           </div>
-          <p className="text-4xl font-bold text-green-600">{dashboard.completedExams}</p>
-          <p className="text-xs text-gray-400 mt-1">Bài thi đã nộp</p>
+          <p className="text-4xl font-bold text-success">{dashboard.completedExams}</p>
+          <p className="text-xs text-muted-foreground mt-1">Bài thi đã nộp</p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
-          <div className="p-4 border-b border-gray-100">
-            <h3 className="font-semibold text-gray-800">🏆 Top thí sinh nổi bật</h3>
+        <div className="bg-card rounded-lg border border-border shadow-sm">
+          <div className="p-4 border-b border-border">
+            <h3 className="font-semibold text-foreground">🏆 Top thí sinh nổi bật</h3>
           </div>
-          <div className="divide-y divide-gray-50">
+          <div className="divide-y divide-border">
             {topPerformers.length === 0 ? (
-              <p className="p-4 text-gray-400 text-sm">Chưa có dữ liệu</p>
+              <p className="p-4 text-muted-foreground text-sm">Chưa có dữ liệu</p>
             ) : (
               topPerformers.map((p, i) => (
                 <div key={p.userId} className="flex items-center gap-3 p-3">
                   <span className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
-                    i === 0 ? 'bg-yellow-100 text-yellow-700' : i === 1 ? 'bg-gray-100 text-gray-600' : i === 2 ? 'bg-orange-100 text-orange-700' : 'bg-gray-50 text-gray-500'
+                    i === 0 ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400' : i === 1 ? 'bg-muted text-muted-foreground' : i === 2 ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400' : 'bg-muted text-muted-foreground'
                   }`}>{i + 1}</span>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-gray-800 truncate">{p.fullName || p.username}</p>
-                    <p className="text-xs text-gray-400">{p.department || '—'} · {p.examsTaken} bài</p>
+                    <p className="text-sm font-medium text-foreground truncate">{p.fullName || p.username}</p>
+                    <p className="text-xs text-muted-foreground">{p.department || '—'} · {p.examsTaken} bài</p>
                   </div>
                   <div className="text-right">
                     <p className="text-sm font-bold text-primary">{p.averageScore.toFixed(1)}</p>
-                    <p className="text-xs text-gray-400">TB</p>
+                    <p className="text-xs text-muted-foreground">TB</p>
                   </div>
                 </div>
               ))
@@ -153,20 +131,20 @@ function AdminDashboard() {
           </div>
         </div>
 
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
-          <div className="p-4 border-b border-gray-100">
-            <h3 className="font-semibold text-gray-800">📋 Hoạt động gần đây</h3>
+        <div className="bg-card rounded-lg border border-border shadow-sm">
+          <div className="p-4 border-b border-border">
+            <h3 className="font-semibold text-foreground">📋 Hoạt động gần đây</h3>
           </div>
-          <div className="divide-y divide-gray-50 max-h-72 overflow-y-auto">
+          <div className="divide-y divide-border max-h-72 overflow-y-auto">
             {dashboard.recentActivities.length === 0 ? (
-              <p className="p-4 text-gray-400 text-sm">Chưa có hoạt động</p>
+              <p className="p-4 text-muted-foreground text-sm">Chưa có hoạt động</p>
             ) : (
               dashboard.recentActivities.slice(0, 10).map((a, i) => (
                 <div key={i} className="flex items-start gap-3 p-3">
                   <div className="w-1.5 h-1.5 mt-2 rounded-full bg-primary shrink-0" />
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm text-gray-700 truncate">{a.description}</p>
-                    <p className="text-xs text-gray-400">
+                    <p className="text-sm text-foreground truncate">{a.description}</p>
+                    <p className="text-xs text-muted-foreground">
                       {a.username && <span className="font-medium">{a.username} · </span>}
                       {formatDate(a.timestamp)}
                     </p>
@@ -324,34 +302,34 @@ function StudentDashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-gradient-to-r from-primary/10 to-purple-50 rounded-xl p-6 border border-primary/20">
-        <h2 className="text-xl font-bold text-gray-800 mb-1">
+      <div className="bg-gradient-to-r from-primary/10 to-purple-50 dark:to-purple-950/30 rounded-xl p-6 border border-primary/20">
+        <h2 className="text-xl font-bold text-foreground mb-1">
           Hello, {user?.fullName || user?.fullName || user?.username || user?.username}! 👋
         </h2>
-        <p className="text-gray-600 text-sm">Good luck with your exams today.</p>
+        <p className="text-muted-foreground text-sm">Good luck with your exams today.</p>
       </div>
 
       {/* Search and Filters */}
-      <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm flex flex-col md:flex-row md:items-end gap-4">
+      <div className="bg-card rounded-xl border border-border p-4 shadow-sm flex flex-col md:flex-row md:items-end gap-4">
         <div className="flex-1 space-y-1.5">
-          <label htmlFor="searchQuery" className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+          <label htmlFor="searchQuery" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
             Search exam
           </label>
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <input
               id="searchQuery"
               type="text"
               placeholder="Enter name or exam code..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+              className="w-full pl-9 pr-4 py-2 border border-input bg-background rounded-lg text-sm placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
             />
           </div>
         </div>
 
         <div className="w-full md:w-44 space-y-1.5">
-          <label htmlFor="startDate" className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+          <label htmlFor="startDate" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
             From
           </label>
           <input
@@ -359,12 +337,12 @@ function StudentDashboard() {
             type="date"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all text-gray-700"
+            className="w-full px-3 py-2 border border-input bg-background rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all text-foreground"
           />
         </div>
 
         <div className="w-full md:w-44 space-y-1.5">
-          <label htmlFor="endDate" className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+          <label htmlFor="endDate" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
             To
           </label>
           <input
@@ -372,14 +350,14 @@ function StudentDashboard() {
             type="date"
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all text-gray-700"
+            className="w-full px-3 py-2 border border-input bg-background rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all text-foreground"
           />
         </div>
 
         {(searchQuery || startDate || endDate) && (
           <button
             onClick={clearFilters}
-            className="flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-medium text-gray-500 hover:text-gray-700 hover:bg-gray-50 border border-gray-200 rounded-lg transition-colors shrink-0 h-[38px] cursor-pointer w-full md:w-auto"
+            className="flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted border border-input rounded-lg transition-colors shrink-0 h-[38px] cursor-pointer w-full md:w-auto"
             title="Reset filters"
           >
             <RotateCcw className="h-4 w-4" />
@@ -390,16 +368,16 @@ function StudentDashboard() {
 
       {/* Quick stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <StatCard icon={Clock} label="Upcoming" value={upcoming.length} bgColor="bg-blue-50" color="text-blue-600" />
-        <StatCard icon={Play} label="Available" value={available.length} bgColor="bg-green-50" color="text-green-600" />
-        <StatCard icon={CheckCircle} label="Completed" value={totalDone} bgColor="bg-purple-50" color="text-purple-600" />
+        <StatCard icon={Clock} label="Upcoming" value={upcoming.length} bgColor="bg-info/10" color="text-info" />
+        <StatCard icon={Play} label="Available" value={available.length} bgColor="bg-success/10" color="text-success" />
+        <StatCard icon={CheckCircle} label="Completed" value={totalDone} bgColor="bg-purple-50 dark:bg-purple-950/40" color="text-purple-600 dark:text-purple-400" />
       </div>
 
       {/* Đề thi đang mở — chưa làm */}
       {available.length > 0 && (
-        <div className="bg-white rounded-lg border border-green-200 shadow-sm">
-          <div className="p-4 border-b border-green-100 bg-green-50 rounded-t-lg">
-            <h3 className="font-semibold text-green-800 flex items-center gap-2">
+        <div className="bg-card rounded-lg border border-success/30 shadow-sm">
+          <div className="p-4 border-b border-success/20 bg-success/10 rounded-t-lg">
+            <h3 className="font-semibold text-success flex items-center gap-2">
               <Play className="h-4 w-4" /> Exams open now — Take it now!
             </h3>
           </div>
@@ -408,26 +386,26 @@ function StudentDashboard() {
               <div key={examCampaign.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-4">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <p className="font-medium text-gray-800">{examCampaign.campaignName}</p>
+                    <p className="font-medium text-foreground">{examCampaign.campaignName}</p>
                     {hasTakenExamCampaign(examCampaign) && (
-                      <span className="inline-flex items-center text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded">
+                      <span className="inline-flex items-center text-[10px] font-medium bg-warning/15 text-warning-text border border-warning/30 px-1.5 py-0.5 rounded">
                         Taken (Retake allowed)
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-gray-500 mt-0.5">{examCampaign.campaignCode}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{examCampaign.campaignCode}</p>
                   {examCampaign.endTime && (
-                    <span className="text-[10px] text-gray-500 bg-gray-50 px-2 py-0.5 rounded border border-gray-100 flex items-center gap-1 shrink-0">
+                    <span className="text-[10px] text-muted-foreground bg-muted px-2 py-0.5 rounded border border-border flex items-center gap-1 shrink-0">
                       End: {formatDate(examCampaign.endTime)}
                     </span>
                   )}
                 </div>
                 <button
                   onClick={() => navigate('/exam-waiting')}
-                  className={`text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors w-full sm:w-auto text-center shrink-0 ${
+                  className={`text-sm font-medium px-4 py-2 rounded-lg transition-colors w-full sm:w-auto text-center shrink-0 ${
                     hasTakenExamCampaign(examCampaign)
-                      ? 'bg-amber-600 hover:bg-amber-700'
-                      : 'bg-green-600 hover:bg-green-700'
+                      ? 'bg-warning hover:bg-warning/90 text-warning-foreground'
+                      : 'bg-success hover:bg-success/90 text-success-foreground'
                   }`}
                 >
                   {hasTakenExamCampaign(examCampaign) ? 'Thi lại →' : 'Vào thi →'}
@@ -440,10 +418,10 @@ function StudentDashboard() {
 
       {/* Bài đã thi + bị lỡ — đều hiện kết quả/điểm 0 */}
       {totalDone > 0 && (
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
-          <div className="p-4 border-b border-gray-100">
-            <h3 className="font-semibold text-gray-800 flex items-center gap-2">
-              <CheckCircle className="h-4 w-4 text-green-600" /> Bài đã hoàn thành
+        <div className="bg-card rounded-lg border border-border shadow-sm">
+          <div className="p-4 border-b border-border">
+            <h3 className="font-semibold text-foreground flex items-center gap-2">
+              <CheckCircle className="h-4 w-4 text-success" /> Bài đã hoàn thành
             </h3>
           </div>
           <div className="divide-y">
@@ -459,15 +437,15 @@ function StudentDashboard() {
               return (
                 <div key={examCampaign.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-4">
                   <div className="flex-1 min-w-0">
-                    <p className="font-medium text-gray-800 truncate">{examCampaign.campaignName}</p>
-                    <p className="text-xs text-gray-500">{examCampaign.campaignCode}</p>
+                    <p className="font-medium text-foreground truncate">{examCampaign.campaignName}</p>
+                    <p className="text-xs text-muted-foreground">{examCampaign.campaignCode}</p>
                     {isResultPublished ? (
-                       <p className="text-xs text-gray-500 mt-0.5">
+                       <p className="text-xs text-muted-foreground mt-0.5">
                         Điểm: <b>{score.toFixed(1)}</b>
                         {r?.correctAnswers != null && ` · ${r.correctAnswers}/${r.totalQuestions} câu`}
                       </p>
                     ) : (
-                      <p className="text-xs text-gray-400 mt-0.5 italic">Đã nộp bài — chờ công bố điểm</p>
+                      <p className="text-xs text-muted-foreground mt-0.5 italic">Đã nộp bài — chờ công bố điểm</p>
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0 justify-start sm:justify-end">
@@ -475,22 +453,22 @@ function StudentDashboard() {
                       <>
                         {examCampaign.minPassQuestions !== undefined && examCampaign.minPassQuestions !== null && r?.correctAnswers != null ? (
                           r.correctAnswers >= examCampaign.minPassQuestions ? (
-                            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0">
+                            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-success/10 text-success border border-success/30 shrink-0">
                               ✓ Đạt
                             </span>
                           ) : (
-                            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 border border-rose-200 shrink-0">
+                            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-destructive/10 text-destructive border border-destructive/20 shrink-0">
                               ✗ Không đạt
                             </span>
                           )
                         ) : (
-                          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-green-100 text-green-700 shrink-0">
+                          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-success/10 text-success shrink-0">
                             ✓ Đã hoàn thành
                           </span>
                         )}
                         <button
                           onClick={() => navigate(`/exam-result/${examSubmissionId}`)}
-                          className="inline-flex items-center justify-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-green-50 text-green-700 hover:bg-green-100 transition-colors border border-green-200 w-full sm:w-auto"
+                          className="inline-flex items-center justify-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-success/10 text-success hover:bg-success/15 transition-colors border border-success/30 w-full sm:w-auto"
                         >
                           <Eye className="h-3.5 w-3.5" />
                           Xem kết quả
@@ -498,7 +476,7 @@ function StudentDashboard() {
                         {!isExpired ? (
                           <button
                             onClick={() => navigate('/exam-waiting')}
-                            className="inline-flex items-center justify-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-amber-500 text-white hover:bg-amber-600 transition-colors w-full sm:w-auto"
+                            className="inline-flex items-center justify-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-warning hover:bg-warning/90 text-warning-foreground transition-colors w-full sm:w-auto"
                           >
                             <RefreshCw className="h-3.5 w-3.5" />
                             Thi lại
@@ -506,7 +484,7 @@ function StudentDashboard() {
                         ) : (
                           <button
                             disabled
-                            className="inline-flex items-center justify-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-gray-100 text-gray-500 cursor-not-allowed border border-gray-200 w-full sm:w-auto"
+                            className="inline-flex items-center justify-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-muted text-muted-foreground cursor-not-allowed border border-border w-full sm:w-auto"
                           >
                             <Lock className="h-3.5 w-3.5" />
                             Kỳ thi đã kết thúc
@@ -514,7 +492,7 @@ function StudentDashboard() {
                         )}
                       </>
                     ) : (
-                      <span className="text-xs font-medium px-3 py-1.5 rounded-full bg-gray-100 text-gray-500 w-full sm:w-auto text-center border">
+                      <span className="text-xs font-medium px-3 py-1.5 rounded-full bg-muted text-muted-foreground w-full sm:w-auto text-center border border-border">
                         ⏳ Chờ kết quả
                       </span>
                     )}
@@ -526,11 +504,11 @@ function StudentDashboard() {
             {missedExams.map((examCampaign) => (
               <div key={examCampaign.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-4">
                 <div>
-                  <p className="font-medium text-gray-800">{examCampaign.campaignName}</p>
-                  <p className="text-xs text-gray-500 mt-0.5">{examCampaign.campaignCode}</p>
-                  <p className="text-xs text-gray-500 mt-0.5">Điểm: <b>0.0</b> · Không tham gia</p>
+                  <p className="font-medium text-foreground">{examCampaign.campaignName}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{examCampaign.campaignCode}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Điểm: <b>0.0</b> · Không tham gia</p>
                 </div>
-                <span className="text-xs font-bold px-3 py-1 rounded-full bg-gray-100 text-gray-500 w-full sm:w-auto text-center shrink-0 border">
+                <span className="text-xs font-bold px-3 py-1 rounded-full bg-muted text-muted-foreground w-full sm:w-auto text-center shrink-0 border border-border">
                   Không tham gia
                 </span>
               </div>
@@ -541,23 +519,23 @@ function StudentDashboard() {
 
       {/* Sắp diễn ra */}
       {upcoming.length > 0 && (
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
-          <div className="p-4 border-b border-gray-100">
-            <h3 className="font-semibold text-gray-800 flex items-center gap-2">
-              <Clock className="h-4 w-4 text-blue-600" /> Đề thi sắp diễn ra
+        <div className="bg-card rounded-lg border border-border shadow-sm">
+          <div className="p-4 border-b border-border">
+            <h3 className="font-semibold text-foreground flex items-center gap-2">
+              <Clock className="h-4 w-4 text-info" /> Đề thi sắp diễn ra
             </h3>
           </div>
           <div className="divide-y">
             {upcoming.map((examCampaign) => (
               <div key={examCampaign.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-4">
                 <div>
-                  <p className="font-medium text-gray-800">{examCampaign.campaignName}</p>
-                  <p className="text-xs text-gray-500 mt-0.5">{examCampaign.campaignCode}</p>
-                  <p className="text-xs text-blue-600 mt-0.5">
+                  <p className="font-medium text-foreground">{examCampaign.campaignName}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{examCampaign.campaignCode}</p>
+                  <p className="text-xs text-info mt-0.5">
                     Bắt đầu: {examCampaign.startTime ? formatDate(examCampaign.startTime) : '—'}
                   </p>
                 </div>
-                <span className="text-xs bg-blue-50 text-blue-700 px-2.5 py-1 rounded-full font-medium w-full sm:w-auto text-center shrink-0">Chờ thi</span>
+                <span className="text-xs bg-info/10 text-info px-2.5 py-1 rounded-full font-medium w-full sm:w-auto text-center shrink-0">Chờ thi</span>
               </div>
             ))}
           </div>
@@ -566,9 +544,9 @@ function StudentDashboard() {
 
       {/* No search results fallback */}
       {!isLoading && examCampaigns.length > 0 && filteredExamCampaigns.length === 0 && (
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm text-center py-12 text-gray-400">
-          <Search className="h-12 w-12 mx-auto mb-3 opacity-30 text-gray-400" />
-          <p className="text-gray-500 font-medium">Không tìm thấy kỳ thi nào khớp với bộ lọc</p>
+        <div className="bg-card rounded-lg border border-border shadow-sm text-center py-12 text-muted-foreground">
+          <Search className="h-12 w-12 mx-auto mb-3 opacity-30 text-muted-foreground" />
+          <p className="text-muted-foreground font-medium">Không tìm thấy kỳ thi nào khớp với bộ lọc</p>
           <button
             onClick={clearFilters}
             className="mt-3 text-primary text-sm font-semibold hover:underline cursor-pointer"
@@ -578,9 +556,9 @@ function StudentDashboard() {
         </div>
       )}
 
-      {isLoading && <p className="text-center text-gray-400 py-8">Đang tải...</p>}
+      {isLoading && <p className="text-center text-muted-foreground py-8">Đang tải...</p>}
       {!isLoading && examCampaigns.length === 0 && (
-        <div className="text-center py-12 text-gray-400">
+        <div className="text-center py-12 text-muted-foreground">
           <ClipboardList className="h-12 w-12 mx-auto mb-3 opacity-30" />
           <p>Chưa có kỳ thi nào</p>
         </div>
@@ -601,9 +579,7 @@ export function DashboardPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">
-        {isStudent ? 'Trang chủ' : 'Tổng quan hệ thống'}
-      </h1>
+      <PageHeader title={isStudent ? 'Trang chủ' : 'Tổng quan hệ thống'} className="mb-6" />
       {isStudent ? <StudentDashboard /> : <AdminDashboard />}
     </div>
   )

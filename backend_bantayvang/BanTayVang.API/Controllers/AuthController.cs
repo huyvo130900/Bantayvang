@@ -363,6 +363,14 @@ namespace BanTayVang.API.Controllers
         /// <summary>
         /// Gửi mã OTP xác nhận tới email (dùng khi thí sinh ngoại đăng ký dự thi)
         /// </summary>
+        // LƯU Ý: 2 endpoint send-verification-code / verify-email-code bên dưới hiện KHÔNG còn
+        // được sản phẩm dùng tới - đăng ký dự thi công khai đã bỏ bắt buộc xác thực email bằng OTP
+        // (xem ExamRegistrationService.CreateRegistrationAsync), và luồng quên mật khẩu dùng bộ
+        // endpoint riêng (request-reset / verify-reset-code / reset-password, purpose "PasswordReset").
+        // Giữ lại để bật OTP đăng ký trở lại mà không phải viết lại, nhưng cần biết:
+        // send-verification-code là endpoint KHÔNG cần đăng nhập mà gửi email thật tới địa chỉ bất
+        // kỳ - hiện chỉ có [EnableRateLimiting("auth")] của controller chặn (10 req/phút/IP ở
+        // production, 1000 ở Development). Nếu quyết định không dùng OTP đăng ký nữa thì nên xoá hẳn.
         [HttpPost("send-verification-code")]
         public async Task<IActionResult> SendVerificationCode([FromBody] SendEmailVerificationCodeDto dto, CancellationToken cancellationToken = default)
         {

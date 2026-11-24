@@ -26,13 +26,24 @@ namespace BanTayVang.API.Controllers
         }
 
         /// <summary>
-        /// Tổng quan dashboard - thống kê toàn hệ thống
+        /// Tổng quan dashboard - toàn hệ thống cho Admin, thu hẹp về đúng khoa cho Quản lý khoa
         /// </summary>
         [HttpGet("dashboard")]
-        [Authorize(Policy = "AdminOnly")]
+        [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<DashboardDto>>> GetDashboard()
         {
-            var result = await _statisticsService.GetDashboardAsync();
+            string? departmentFilter = null;
+            if (DepartmentAuthHelper.IsDeptManager(User))
+            {
+                departmentFilter = DepartmentAuthHelper.GetDepartmentClaim(User);
+                // Cùng quy ước fail-closed đã áp dụng cho Audit Log: Quản lý khoa thiếu claim
+                // department không được rơi vào nhánh "departmentFilter == null" (vốn nghĩa là
+                // "không giới hạn", chỉ dành cho Admin) - nếu không sẽ vô tình thấy số liệu toàn
+                // hệ thống thay vì bị chặn.
+                if (string.IsNullOrEmpty(departmentFilter)) return Forbid();
+            }
+
+            var result = await _statisticsService.GetDashboardAsync(departmentFilter);
             return Ok(result);
         }
 

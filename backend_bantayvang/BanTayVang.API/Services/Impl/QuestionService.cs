@@ -250,20 +250,17 @@ namespace BanTayVang.API.Services.Impl
                     // essay question into a fake 1-option "multiple choice" answer key the instant
                     // anyone typed a reference answer. Only persist real choices when the question
                     // actually requires them (i.e. is not essay).
+                    // PERF: chèn cả lô đáp án trong 1 lần SaveChanges thay vì AddAsync từng dòng
+                    // (AddAsync commit ngay mỗi dòng - xem BaseRepository).
                     if (requiresChoices && createDto.Options != null)
                     {
-                        foreach (var choiceDto in createDto.Options)
+                        await _questionOptionRepository.AddRangeAsync(createDto.Options.Select(choiceDto => new QuestionOption
                         {
-                            var questionOption = new QuestionOption
-                            {
-                                QuestionId = savedQuestion.Id,
-                                Content = SanitizeHtmlContent(choiceDto.Content),
-                                OrderIndex = choiceDto.OrderIndex,
-                                IsCorrect = choiceDto.IsCorrect
-                            };
-
-                            await _questionOptionRepository.AddAsync(questionOption);
-                        }
+                            QuestionId = savedQuestion.Id,
+                            Content = SanitizeHtmlContent(choiceDto.Content),
+                            OrderIndex = choiceDto.OrderIndex,
+                            IsCorrect = choiceDto.IsCorrect
+                        }).ToList());
                     }
 
                     await transaction.CommitAsync();
@@ -430,19 +427,14 @@ namespace BanTayVang.API.Services.Impl
                         // Remove existing choices
                         await _questionOptionRepository.DeleteByQuestionIdAsync(updateDto.Id);
 
-                        // Add new choices
-                        foreach (var choiceDto in updateDto.Options)
+                        // Add new choices - PERF: 1 lần SaveChanges cho cả lô
+                        await _questionOptionRepository.AddRangeAsync(updateDto.Options.Select(choiceDto => new QuestionOption
                         {
-                            var questionOption = new QuestionOption
-                            {
-                                QuestionId = updateDto.Id,
-                                Content = SanitizeHtmlContent(choiceDto.Content),
-                                OrderIndex = choiceDto.OrderIndex,
-                                IsCorrect = choiceDto.IsCorrect
-                            };
-
-                            await _questionOptionRepository.AddAsync(questionOption);
-                        }
+                            QuestionId = updateDto.Id,
+                            Content = SanitizeHtmlContent(choiceDto.Content),
+                            OrderIndex = choiceDto.OrderIndex,
+                            IsCorrect = choiceDto.IsCorrect
+                        }).ToList());
                     }
 
                     await transaction.CommitAsync();
@@ -714,12 +706,15 @@ namespace BanTayVang.API.Services.Impl
                         using var transaction = await _questionRepository.BeginTransactionAsync();
                         try
                         {
+                            // PERF: trước đây mỗi câu hỏi tốn 1 AddAsync (tức 1 SaveChanges +
+                            // 1 transaction riêng) CỘNG 1 GetWithChoicesAsync - mà hàm đó còn kéo
+                            // theo cả chuỗi ExamPaperQuestions -> ExamPaper -> ExamCampaign, thứ mà
+                            // câu vừa chèn chắc chắn chưa có. Import 500 câu = 500 lần ghi + 500
+                            // SELECT nặng. Giờ: chuẩn hoá nội dung trong bộ nhớ, chèn cả lô 1 lần
+                            // (EF tự cascade QuestionOptions theo navigation), rồi nạp lại 1 truy vấn.
                             foreach (var entity in parsedEntities)
                             {
-                                // Thiết lập loại câu hỏi
                                 entity.QuestionCategoryId = questionCategoryId;
-                                
-                                // Clean HTML content
                                 entity.Content = SanitizeHtmlContent(entity.Content);
                                 if (entity.QuestionOptions != null)
                                 {
@@ -728,12 +723,17 @@ namespace BanTayVang.API.Services.Impl
                                         lc.Content = SanitizeHtmlContent(lc.Content);
                                     }
                                 }
-                                
-                                // Lưu câu hỏi cùng với các lựa chọn (nếu có) thông qua AddAsync
-                                var saved = await _questionRepository.AddAsync(entity);
-                                
-                                var fullQuestion = await _questionRepository.GetWithChoicesAsync(saved.Id);
-                                if (fullQuestion != null)
+                            }
+
+                            await _questionRepository.AddRangeAsync(parsedEntities);
+
+                            var savedIds = parsedEntities.Select(e => e.Id).Where(id => id > 0).ToList();
+                            var savedQuestions = await _questionRepository.GetWithChoicesByIdsAsync(savedIds);
+                            // Giữ đúng thứ tự dòng trong file Excel như vòng lặp cũ
+                            var byId = savedQuestions.ToDictionary(q => q.Id);
+                            foreach (var id in savedIds)
+                            {
+                                if (byId.TryGetValue(id, out var fullQuestion))
                                 {
                                     importedQuestions.Add(_mapper.Map<QuestionDto>(fullQuestion));
                                 }

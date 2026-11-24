@@ -1,4 +1,4 @@
-import { useForm } from 'react-hook-form'
+import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { loginSchema, type LoginFormData } from '../schemas'
 import { login, clearError } from '../slice'
@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ROLES } from '@/lib/constants'
+import { Checkbox } from '@/components/ui/checkbox'
 
 export function LoginForm() {
   const dispatch = useAppDispatch()
@@ -16,6 +17,7 @@ export function LoginForm() {
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors },
   } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
@@ -81,13 +83,14 @@ export function LoginForm() {
 
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-2">
-          <input
-            {...register('rememberMe')}
-            type="checkbox"
-            id="rememberMe"
-            className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+          <Controller
+            control={control}
+            name="rememberMe"
+            render={({ field }) => (
+              <Checkbox id="rememberMe" checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />
+            )}
           />
-          <label htmlFor="rememberMe" className="text-sm text-gray-600">
+          <label htmlFor="rememberMe" className="text-sm text-muted-foreground">
             Ghi nhớ
           </label>
         </div>

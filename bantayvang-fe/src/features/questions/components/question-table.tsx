@@ -1,5 +1,17 @@
 import { Button } from '@/components/ui/button'
-import { Edit, Trash2, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
+import { EmptyState } from '@/components/ui/empty-state'
+import {
+  TableContainer,
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@/components/ui/table'
+import { Edit, Trash2, ChevronLeft, ChevronRight, HelpCircle } from 'lucide-react'
 import type { QuestionDto } from '../types'
 import type { PaginationDto } from '@/types'
 
@@ -22,10 +34,9 @@ export function QuestionTable({
 }: QuestionTableProps) {
   if (isLoading) {
     return (
-      <div className="space-y-2 rounded-xl border overflow-hidden">
-        <div className="h-11 bg-gray-50 border-b" />
+      <div className="space-y-2 rounded-xl border border-border overflow-hidden p-2">
         {[...Array(8)].map((_, i) => (
-          <div key={i} className="h-14 bg-gray-50 animate-pulse border-b" />
+          <Skeleton key={i} className="h-12 w-full" />
         ))}
       </div>
     )
@@ -33,10 +44,12 @@ export function QuestionTable({
 
   if (questions.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 border-2 border-dashed rounded-xl text-gray-400">
-        <span className="text-4xl mb-3">❓</span>
-        <p className="font-medium text-gray-500">Không có câu hỏi nào</p>
-        <p className="text-sm mt-1">Thử thay đổi bộ lọc hoặc thêm câu hỏi mới</p>
+      <div className="rounded-xl border-2 border-dashed border-border">
+        <EmptyState
+          icon={HelpCircle}
+          title="Không có câu hỏi nào"
+          description="Thử thay đổi bộ lọc hoặc thêm câu hỏi mới"
+        />
       </div>
     )
   }
@@ -85,17 +98,20 @@ export function QuestionTable({
   })
 
   // 4. Assign beautiful pastel colors to groups
+  // BUG FIX: these pastel washes were light-mode-only (bg-*-50) - in dark mode they rendered as
+  // near-white panels with the (correctly dark-mode-aware) text-foreground showing near-white
+  // text on top, i.e. invisible. Added a dark: tint so the duplicate-row highlight still shows.
   const PASTEL_COLORS = [
-    { bg: 'bg-blue-50/70', border: 'border-l-blue-400' },
-    { bg: 'bg-emerald-50/70', border: 'border-l-emerald-400' },
-    { bg: 'bg-purple-50/70', border: 'border-l-purple-400' },
-    { bg: 'bg-amber-50/70', border: 'border-l-amber-400' },
-    { bg: 'bg-rose-50/70', border: 'border-l-rose-400' },
-    { bg: 'bg-indigo-50/70', border: 'border-l-indigo-400' },
-    { bg: 'bg-teal-50/70', border: 'border-l-teal-400' },
-    { bg: 'bg-orange-50/70', border: 'border-l-orange-400' },
-    { bg: 'bg-pink-50/70', border: 'border-l-pink-400' },
-    { bg: 'bg-cyan-50/70', border: 'border-l-cyan-400' },
+    { bg: 'bg-blue-50/70 dark:bg-blue-950/40', border: 'border-l-blue-400' },
+    { bg: 'bg-emerald-50/70 dark:bg-emerald-950/40', border: 'border-l-emerald-400' },
+    { bg: 'bg-purple-50/70 dark:bg-purple-950/40', border: 'border-l-purple-400' },
+    { bg: 'bg-amber-50/70 dark:bg-amber-950/40', border: 'border-l-amber-400' },
+    { bg: 'bg-rose-50/70 dark:bg-rose-950/40', border: 'border-l-rose-400' },
+    { bg: 'bg-indigo-50/70 dark:bg-indigo-950/40', border: 'border-l-indigo-400' },
+    { bg: 'bg-teal-50/70 dark:bg-teal-950/40', border: 'border-l-teal-400' },
+    { bg: 'bg-orange-50/70 dark:bg-orange-950/40', border: 'border-l-orange-400' },
+    { bg: 'bg-pink-50/70 dark:bg-pink-950/40', border: 'border-l-pink-400' },
+    { bg: 'bg-cyan-50/70 dark:bg-cyan-950/40', border: 'border-l-cyan-400' },
   ]
 
   const colorMap: { [key: string]: typeof PASTEL_COLORS[0] } = {}
@@ -113,104 +129,96 @@ export function QuestionTable({
 
   return (
     <div>
-      <div className="overflow-x-auto rounded-xl border shadow-sm">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 border-b">
-            <tr>
-              <th className="px-4 py-3 text-left font-medium text-gray-600 w-12 whitespace-nowrap">#</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">Nội dung câu hỏi</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">Loại</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">Mức độ</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">Khoa/Phòng</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">Kỳ thi</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">Đề thi</th>
-              <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">Đáp án</th>
-              <th className="px-4 py-3 text-right font-medium text-gray-600 whitespace-nowrap">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
+      <TableContainer>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-12">#</TableHead>
+              <TableHead>Nội dung câu hỏi</TableHead>
+              <TableHead>Loại</TableHead>
+              <TableHead>Mức độ</TableHead>
+              <TableHead>Khoa/Phòng</TableHead>
+              <TableHead>Kỳ thi</TableHead>
+              <TableHead>Đề thi</TableHead>
+              <TableHead className="text-center">Đáp án</TableHead>
+              <TableHead className="text-right">Thao tác</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {processedQuestions.map((q, idx) => {
               const key = getGroupKey(q)
               const isDuplicate = duplicateGroups[key] !== undefined
               const color = isDuplicate ? colorMap[key] : null
 
               return (
-                <tr 
-                  key={q.id} 
-                  className={`transition-colors border-b ${
-                    color ? `${color.bg} hover:bg-opacity-90` : 'hover:bg-gray-50/80'
-                  }`}
+                <TableRow
+                  key={q.id}
+                  className={color ? `${color.bg} hover:bg-opacity-90` : undefined}
                 >
-                  <td className={`px-4 py-3 text-gray-400 text-xs ${color ? `border-l-4 ${color.border}` : ''}`}>
+                  <TableCell className={`text-muted-foreground text-xs ${color ? `border-l-4 ${color.border}` : ''}`}>
                     {pagination ? (pagination.pageNumber - 1) * pagination.pageSize + idx + 1 : idx + 1}
-                  </td>
-                  <td className="px-4 py-3 max-w-xs">
-                    <p className="font-medium text-gray-900 truncate" title={q.content || ''}>
+                  </TableCell>
+                  <TableCell className="max-w-xs">
+                    <p className="font-medium text-foreground truncate" title={q.content || ''}>
                       {q.content || '—'}
                     </p>
                     <div className="flex items-center gap-2 mt-0.5">
                       {q.department && (
-                        <span className="text-xs text-gray-400 shrink-0">{q.department}</span>
+                        <span className="text-xs text-muted-foreground shrink-0">{q.department}</span>
                       )}
                       {isDuplicate && (
-                        <span className="text-[10px] font-semibold px-1 py-0.25 rounded bg-amber-50 text-amber-700 border border-amber-200 uppercase scale-90 origin-left shrink-0">
+                        <Badge variant="warning" className="scale-90 origin-left shrink-0 uppercase">
                           Trùng lặp
-                        </span>
+                        </Badge>
                       )}
                     </div>
-                  </td>
-                  <td className="px-4 py-3 text-gray-600 text-xs whitespace-nowrap">{q.categoryName || '—'}</td>
-                  <td className="px-4 py-3 whitespace-nowrap">
+                  </TableCell>
+                  <TableCell className="text-muted-foreground text-xs whitespace-nowrap">{q.categoryName || '—'}</TableCell>
+                  <TableCell className="whitespace-nowrap">
                     {renderDifficultyBadge(q.difficulty)}
-                  </td>
-                  <td className="px-4 py-3 text-left">
-                    <span className="text-xs text-gray-600">{q.department || '—'}</span>
-                  </td>
-                  <td className="px-4 py-3 max-w-[180px]">
+                  </TableCell>
+                  <TableCell className="text-left">
+                    <span className="text-xs text-muted-foreground">{q.department || '—'}</span>
+                  </TableCell>
+                  <TableCell className="max-w-[180px]">
                     {q.campaigns && q.campaigns.length > 0 ? (
                       <div className="flex flex-wrap gap-1">
-                        <span 
-                          className="inline-flex items-center px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100 text-[11px] font-semibold truncate max-w-full shadow-sm"
-                          title={q.campaigns.join(', ')}
-                        >
+                        <Badge variant="info" className="truncate max-w-full" title={q.campaigns.join(', ')}>
                           {q.campaigns[0]}
                           {q.campaigns.length > 1 && ` (+${q.campaigns.length - 1})`}
-                        </span>
+                        </Badge>
                       </div>
                     ) : (
-                      <span className="text-gray-300">—</span>
+                      <span className="text-muted-foreground/50">—</span>
                     )}
-                  </td>
-                  <td className="px-4 py-3 max-w-[180px]">
+                  </TableCell>
+                  <TableCell className="max-w-[180px]">
                     {q.examPapers && q.examPapers.length > 0 ? (
                       <div className="flex flex-wrap gap-1">
-                        <span 
-                          className="inline-flex items-center px-2 py-0.5 rounded bg-violet-50 text-violet-700 border border-violet-100 text-[11px] font-semibold truncate max-w-full shadow-sm"
-                          title={q.examPapers.join(', ')}
-                        >
+                        <Badge variant="default" className="truncate max-w-full" title={q.examPapers.join(', ')}>
                           {q.examPapers[0]}
                           {q.examPapers.length > 1 && ` (+${q.examPapers.length - 1})`}
-                        </span>
+                        </Badge>
                       </div>
                     ) : (
-                      <span className="text-gray-300">—</span>
+                      <span className="text-muted-foreground/50">—</span>
                     )}
-                  </td>
-                  <td className="px-4 py-3 text-center text-xs text-gray-500">
+                  </TableCell>
+                  <TableCell className="text-center text-xs text-muted-foreground">
                     {q.options.length > 0 ? (
                       <span>{q.options.filter((l) => l.isCorrect).length}/{q.options.length}</span>
                     ) : (
-                      <span className="text-gray-300">Tự luận</span>
+                      <span className="text-muted-foreground/50">Tự luận</span>
                     )}
-                  </td>
-                  <td className="px-4 py-3">
+                  </TableCell>
+                  <TableCell>
                     <div className="flex items-center justify-end gap-0.5">
                       <Button
                         variant="ghost"
                         size="icon"
                         title="Sửa câu hỏi"
                         onClick={() => onEdit(q)}
-                        className="h-8 w-8 text-gray-400 hover:text-yellow-600"
+                        className="h-8 w-8 text-muted-foreground hover:text-warning"
                       >
                         <Edit className="h-4 w-4" />
                       </Button>
@@ -219,23 +227,23 @@ export function QuestionTable({
                         size="icon"
                         title="Xóa câu hỏi"
                         onClick={() => onDelete(q)}
-                        className="h-8 w-8 text-gray-400 hover:text-red-600"
+                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )
             })}
-          </tbody>
-        </table>
-      </div>
+          </TableBody>
+        </Table>
+      </TableContainer>
 
       {/* Smart Pagination */}
       {pagination && pagination.totalPages > 1 && (
         <div className="flex items-center justify-between mt-4">
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-muted-foreground">
             {(pagination.pageNumber - 1) * pagination.pageSize + 1}–
             {Math.min(pagination.pageNumber * pagination.pageSize, pagination.totalRecords)}
             {' '}/ {pagination.totalRecords} câu hỏi
@@ -271,7 +279,7 @@ function SmartPagination({ current, total, onPageChange }: { current: number; to
       </Button>
       {pages.map((p, i) =>
         p === '...' ? (
-          <span key={`dots-${i}`} className="px-1 text-gray-400 text-sm">…</span>
+          <span key={`dots-${i}`} className="px-1 text-muted-foreground text-sm">…</span>
         ) : (
           <Button
             key={p}
@@ -294,23 +302,11 @@ function SmartPagination({ current, total, onPageChange }: { current: number; to
 function renderDifficultyBadge(difficulty: string | null | undefined) {
   const normalized = (difficulty || 'Dễ').trim().toLowerCase()
   if (normalized === 'khó') {
-    return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-100 shadow-sm">
-        🔴 Khó
-      </span>
-    )
+    return <Badge variant="danger">🔴 Khó</Badge>
   }
   if (normalized === 'trung bình') {
-    return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-100 shadow-sm">
-        🟡 Trung bình
-      </span>
-    )
+    return <Badge variant="warning">🟡 Trung bình</Badge>
   }
-  return (
-    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100 shadow-sm">
-      🟢 Dễ
-    </span>
-  )
+  return <Badge variant="success">🟢 Dễ</Badge>
 }
 

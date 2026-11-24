@@ -4,16 +4,32 @@ import apiClient from '@/lib/axios'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { departmentApi } from '@/features/departments/api'
-import { useAppSelector } from '@/app/hooks'
-import { ROLES } from '@/lib/constants'
+import { useAppSelector, useIsDeptManager } from '@/app/hooks'
 import {
   CalendarDays, Users, Trophy,
   AlertTriangle, RefreshCw, Download, Eye, EyeOff, Search, CheckCircle2, XCircle,
   ChevronDown, ChevronRight
 } from 'lucide-react'
-import { getClassification } from '@/lib/constants'
+import { getClassification, getClassificationVariant } from '@/lib/constants'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
+import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
+import { EmptyState } from '@/components/ui/empty-state'
+import {
+  TableContainer,
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@/components/ui/table'
+import { toast } from '@/lib/toast'
+import { PageHeader } from '@/components/ui/page-header'
+import { Card } from '@/components/ui/card'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Dialog, DialogContent, DialogClose, DialogTitle } from '@/components/ui/dialog'
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const CustomDateInput = forwardRef<HTMLInputElement, Record<string, unknown>>(({ value, onChange: dpOnChange, onClick, rawDateValue, onRawChange, ...props }: any, ref) => {
@@ -229,7 +245,7 @@ export function ResultsByKyThiPage() {
   const [searchParams] = useSearchParams()
   const currentUser = useAppSelector((state) => state.auth.user)
 
-  const isDeptManager = currentUser?.role === ROLES.DEPT_MANAGER || currentUser?.roleName === 'DeptManager'
+  const isDeptManager = useIsDeptManager()
   const isAdmin = !isDeptManager
   const myKhoa = currentUser?.deptManagerDeptName || currentUser?.department || null
 
@@ -300,7 +316,6 @@ export function ResultsByKyThiPage() {
 
   const [visibility, setVisibility] = useState<Record<number, boolean>>({})
   const [togglingId, setTogglingId] = useState<number | null>(null)
-  const [msg, setMsg] = useState<string | null>(null)
   const [selectedexamSubmissionIdByUser, setSelectedexamSubmissionIdByUser] = useState<Record<string, number>>({})
   const [selectedexamPaperId, setSelectedexamPaperId] = useState<number | null>(null)
   const [isExportModalOpen, setIsExportModalOpen] = useState(false)
@@ -380,9 +395,8 @@ export function ResultsByKyThiPage() {
     try {
       await departmentApi.toggleExamVisibility(examPaperId, { isResultPublished: !current })
       setVisibility(v => ({ ...v, [examPaperId]: !current }))
-      setMsg(!current ? 'Đã bật công bố kết quả' : 'Đã tắt công bố kết quả')
-      setTimeout(() => setMsg(null), 3000)
-    } catch { setMsg('Không thể cập nhật') }
+      toast.success(!current ? 'Đã bật công bố kết quả' : 'Đã tắt công bố kết quả')
+    } catch { toast.error('Không thể cập nhật') }
     finally { setTogglingId(null) }
   }
 
@@ -420,8 +434,7 @@ export function ResultsByKyThiPage() {
       }))
 
       if (exportItems.length === 0) {
-        setMsg("Không có dữ liệu để xuất Excel")
-        setTimeout(() => setMsg(null), 3000)
+        toast.error("Không có dữ liệu để xuất Excel")
         return
       }
 
@@ -445,11 +458,9 @@ export function ResultsByKyThiPage() {
       link.click()
       link.remove()
       
-      setMsg("Đã xuất file Excel thành công")
-      setTimeout(() => setMsg(null), 3000)
+      toast.success("Đã xuất file Excel thành công")
     } catch {
-      setMsg("Không thể xuất file Excel")
-      setTimeout(() => setMsg(null), 3000)
+      toast.error("Không thể xuất file Excel")
     }
   }
 
@@ -613,23 +624,34 @@ export function ResultsByKyThiPage() {
     })
   }, [candidatesWithSelectedAttempt, search, filterXepLoai, hasThreshold, selectedKyThi])
 
+  // BUG FIX: thiếu case 'TamDung' nên kỳ thi tạm dừng rơi vào fallback và hiện thẳng mã trạng
+  // thái thô "TamDung" thay vì nhãn tiếng Việt - đồng bộ lại màu/nhãn theo ky-thi-table.tsx.
   const trangThaiColor = (t: string) => ({
-    'DangDienRa': 'bg-green-100 text-green-700',
-    'DaKetThuc': 'bg-gray-100 text-gray-500',
-    'DangChuanBi': 'bg-yellow-100 text-yellow-700',
-  }[t] || 'bg-gray-100 text-gray-500')
+    'DangDienRa': 'bg-success/10 text-success',
+    'DaKetThuc': 'bg-muted text-muted-foreground',
+    'DangChuanBi': 'bg-muted text-muted-foreground',
+    'TamDung': 'bg-warning/15 text-warning-text',
+  }[t] || 'bg-muted text-muted-foreground')
 
   const trangThaiLabel = (t: string) => ({
-    'DangDienRa': 'Đang diễn ra', 'DaKetThuc': 'Đã kết thúc', 'DangChuanBi': 'Chuẩn bị'
+    'DangDienRa': 'Đang diễn ra', 'DaKetThuc': 'Đã kết thúc', 'DangChuanBi': 'Đang chuẩn bị', 'TamDung': 'Tạm dừng'
   }[t] || t)
 
+  // BUG FIX: used to hand-roll the 9/8/6.5/5 thresholds again with 'text-info' for both >=8 and
+  // >=6.5 - the exact Giỏi/Khá color-collapse bug already fixed on the Badge below (which reuses
+  // getClassificationVariant). Derive from the same shared helper so the two can't drift apart.
   const xepLoaiColor = (d?: number) => {
-    if (d === undefined) return 'text-gray-400'
-    if (d >= 9) return 'text-emerald-600 font-semibold'
-    if (d >= 8) return 'text-blue-600 font-semibold'
-    if (d >= 6.5) return 'text-indigo-600'
-    if (d >= 5) return 'text-yellow-600'
-    return 'text-red-600 font-semibold'
+    if (d === undefined) return 'text-muted-foreground'
+    const variant = getClassificationVariant(d)
+    const bold = d >= 9 || d < 5 ? ' font-semibold' : ''
+    const colorClass = {
+      success: 'text-success',
+      info: 'text-info',
+      outline: 'text-foreground',
+      warning: 'text-warning-text',
+      danger: 'text-destructive',
+    }[variant]
+    return colorClass + bold
   }
 
   const validCandidates = candidatesWithSelectedAttempt.map(c => c.selectedAttempt).filter(r => r.status !== 'BiBHuyGianLan' && r.totalScore !== undefined)
@@ -647,29 +669,29 @@ export function ResultsByKyThiPage() {
   return (
     <div className="flex flex-col lg:flex-row h-full lg:h-[calc(100vh-6rem)] min-h-0 overflow-hidden">
       {/* Left: ExamCampaign list */}
-      <div className="w-full lg:w-80 border-b lg:border-b-0 lg:border-r bg-white flex flex-col shrink-0 h-[480px] lg:h-full">
-        <div className="px-4 py-4 border-b">
-          <h2 className="font-semibold text-gray-800 flex items-center gap-2">
-            <CalendarDays className="h-4 w-4 text-blue-500" /> Kỳ thi
+      <div className="w-full lg:w-80 border-b lg:border-b-0 lg:border-r border-border bg-card flex flex-col shrink-0 h-[480px] lg:h-full">
+        <div className="px-4 py-4 border-b border-border">
+          <h2 className="font-semibold text-foreground/90 flex items-center gap-2">
+            <CalendarDays className="h-4 w-4 text-info" /> Kỳ thi
           </h2>
           {isDeptManager && myKhoa && (
-            <p className="text-xs text-blue-500 mt-1">📋 {myKhoa}</p>
+            <p className="text-xs text-info mt-1">📋 {myKhoa}</p>
           )}
         </div>
 
         {/* Search & Filters */}
-        <div className="px-4 py-3 border-b space-y-3 bg-gray-50/30">
+        <div className="px-4 py-3 border-b border-border space-y-3 bg-muted/30">
           {/* Exam Name Search */}
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">Tên kỳ thi</label>
+            <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Tên kỳ thi</label>
             <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <input
                 type="text"
                 placeholder="Tìm tên hoặc mã kỳ thi..."
                 value={filterKyThiName}
                 onChange={(e) => setFilterKyThiName(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 border border-gray-200 rounded-lg text-xs placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all bg-white"
+                className="w-full pl-8 pr-3 py-1.5 border border-input rounded-lg text-xs placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all bg-background"
               />
             </div>
           </div>
@@ -677,27 +699,29 @@ export function ResultsByKyThiPage() {
           {/* Department Filter (Admin only) */}
           {isAdmin && (
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">Khoa / Phòng</label>
-              <select
-                value={filterKyThiKhoa}
-                onChange={(e) => setFilterKyThiKhoa(e.target.value)}
-                className="w-full border border-gray-200 rounded-lg text-xs px-2 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+              <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Khoa / Phòng</label>
+              <Select
+                value={filterKyThiKhoa || '__all__'}
+                onValueChange={(v) => setFilterKyThiKhoa(v === '__all__' ? '' : v)}
               >
-                <option value="">Tất cả các khoa/phòng</option>
-                <option value="Tất cả các khoa">Các kỳ thi chung (tất cả các khoa)</option>
-                {uniqueDeptsFilter.map(khoa => (
-                  <option key={khoa} value={khoa}>{khoa}</option>
-                ))}
-              </select>
+                <SelectTrigger className="w-full text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__">Tất cả các khoa/phòng</SelectItem>
+                  <SelectItem value="Tất cả các khoa">Các kỳ thi chung (tất cả các khoa)</SelectItem>
+                  {uniqueDeptsFilter.map(khoa => (
+                    <SelectItem key={khoa} value={khoa}>{khoa}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           )}
 
           {/* Date Range Filter */}
           <div className="space-y-2">
-            <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block">Khoảng thời gian thi</label>
+            <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">Khoảng thời gian thi</label>
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <span className="text-[9px] text-gray-400 font-medium">Từ ngày</span>
+                <span className="text-[9px] text-muted-foreground font-medium">Từ ngày</span>
                 <DatePicker
                   selected={parseDateToMs(filterKyThiStartDate) ? new Date(parseDateToMs(filterKyThiStartDate)!) : null}
                   onChange={(date: Date | null) => {
@@ -717,13 +741,13 @@ export function ResultsByKyThiPage() {
                       onRawChange={setFilterKyThiStartDate}
                       placeholder="dd/mm/yyyy"
                       maxLength={10}
-                      className="w-full border border-gray-200 rounded-lg text-[11px] px-2 py-1 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-text font-mono"
+                      className="w-full border border-input rounded-lg text-[11px] px-2 py-1 bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-text font-mono"
                     />
                   }
                 />
               </div>
               <div className="space-y-1">
-                <span className="text-[9px] text-gray-400 font-medium">Đến ngày</span>
+                <span className="text-[9px] text-muted-foreground font-medium">Đến ngày</span>
                 <DatePicker
                   selected={parseDateToMs(filterKyThiEndDate) ? new Date(parseDateToMs(filterKyThiEndDate)!) : null}
                   onChange={(date: Date | null) => {
@@ -743,14 +767,14 @@ export function ResultsByKyThiPage() {
                       onRawChange={setFilterKyThiEndDate}
                       placeholder="dd/mm/yyyy"
                       maxLength={10}
-                      className="w-full border border-gray-200 rounded-lg text-[11px] px-2 py-1 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-text font-mono"
+                      className="w-full border border-input rounded-lg text-[11px] px-2 py-1 bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-text font-mono"
                     />
                   }
                 />
               </div>
             </div>
             {dateError && (
-              <p className="text-[10px] text-red-500 font-medium mt-1 leading-tight">{dateError}</p>
+              <p className="text-[10px] text-destructive font-medium mt-1 leading-tight">{dateError}</p>
             )}
           </div>
 
@@ -763,7 +787,7 @@ export function ResultsByKyThiPage() {
                 setFilterKyThiStartDate('')
                 setFilterKyThiEndDate('')
               }}
-              className="text-[11px] text-blue-600 hover:text-blue-800 font-medium hover:underline block ml-auto transition-all"
+              className="text-[11px] text-info hover:text-info/70 font-medium hover:underline block ml-auto transition-all"
             >
               Xóa bộ lọc
             </button>
@@ -771,9 +795,9 @@ export function ResultsByKyThiPage() {
         </div>
 
         {/* Grouped Exams List */}
-        <div className="flex-1 overflow-y-auto divide-y divide-gray-100">
+        <div className="flex-1 overflow-y-auto divide-y divide-border">
           {sortedGroupKeys.length === 0 ? (
-            <div className="text-center py-12 text-gray-400 text-sm">
+            <div className="text-center py-12 text-muted-foreground text-sm">
               Không tìm thấy kỳ thi nào
             </div>
           ) : (
@@ -790,37 +814,37 @@ export function ResultsByKyThiPage() {
                         [deptName]: !isExpanded
                       }))
                     }}
-                    className="w-full flex items-center justify-between px-4 py-3 bg-gray-50 hover:bg-gray-100/80 transition-colors border-b text-left select-none"
+                    className="w-full flex items-center justify-between px-4 py-3 bg-muted/50 hover:bg-muted transition-colors border-b border-border text-left select-none"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       {isExpanded ? (
-                        <ChevronDown className="h-4 w-4 text-gray-500 shrink-0" />
+                        <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
                       ) : (
-                        <ChevronRight className="h-4 w-4 text-gray-500 shrink-0" />
+                        <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
                       )}
-                      <span className="font-semibold text-xs text-gray-700 truncate">
+                      <span className="font-semibold text-xs text-foreground/80 truncate">
                         {deptName}
                       </span>
                     </div>
-                    <span className="text-[10px] bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full font-medium shrink-0">
+                    <Badge variant="neutral" className="shrink-0">
                       {exams.length}
-                    </span>
+                    </Badge>
                   </button>
 
                   {/* Group Body */}
                   {isExpanded && (
-                    <div className="bg-white flex flex-col">
+                    <div className="bg-card flex flex-col">
                       {exams.map(kt => (
                         <button
                           key={kt.id}
                           onClick={() => handleSelectKyThi(kt)}
-                          className={`w-full text-left px-6 py-3 border-b hover:bg-gray-50 transition-colors ${
-                            selectedKyThi?.id === kt.id ? 'bg-blue-50 border-l-4 border-l-blue-500' : ''
+                          className={`w-full text-left px-6 py-3 border-b border-border hover:bg-muted/50 transition-colors ${
+                            selectedKyThi?.id === kt.id ? 'bg-info/10 border-l-4 border-l-info' : ''
                           }`}
                         >
-                          <p className="font-medium text-sm text-gray-800 truncate">{kt.campaignName}</p>
+                          <p className="font-medium text-sm text-foreground/90 truncate">{kt.campaignName}</p>
                           {kt.startTime && (
-                            <div className="flex items-center gap-1.5 min-w-[120px] text-[11px] text-gray-400 mt-0.5">
+                            <div className="flex items-center gap-1.5 min-w-[120px] text-[11px] text-muted-foreground mt-0.5">
                               <CalendarDays className="w-3 h-3" />
                               Ngày thi: {new Date(kt.startTime).toLocaleDateString('vi-VN')}
                             </div>
@@ -844,220 +868,224 @@ export function ResultsByKyThiPage() {
       {/* Right: Results */}
       <div className="flex-1 overflow-auto">
         {!selectedKyThi ? (
-          <div className="flex flex-col items-center justify-center h-full text-gray-400 gap-3 py-12">
+          <div className="flex flex-col items-center justify-center h-full text-muted-foreground gap-3 py-12">
             <CalendarDays className="h-12 w-12 opacity-40" />
             <p>Chọn một kỳ thi để xem kết quả</p>
           </div>
         ) : (
           <div className="p-4 sm:p-6 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-3">
-                  <h1 className="text-xl font-bold text-gray-900">{selectedKyThi.campaignName}</h1>
-                  {hasThreshold && (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      Yêu cầu đạt: ≥ {selectedKyThi.minPassQuestions} câu đúng
-                    </span>
+            <PageHeader
+              title={selectedKyThi.campaignName}
+              description={
+                <>
+                  {selectedKyThi.organizedBy && (
+                    <span className="block text-info">{selectedKyThi.organizedBy}</span>
                   )}
-                </div>
-                {selectedKyThi.organizedBy && (
-                  <p className="text-xs text-blue-600 mt-0.5">{selectedKyThi.organizedBy}</p>
-                )}
-                <p className="text-sm text-gray-500 mt-0.5">
-                  {groupedCandidates.length} thí sinh ({resultsFilteredByDeThi.length} lượt thi)
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setSelectedExportexamPaperId(null)
-                  setIsExportModalOpen(true)
-                }}
-              >
-                <Download className="h-4 w-4 mr-2" /> Xuất file Excel
-              </Button>
-            </div>
-
-            {msg && <div className="bg-blue-50 text-blue-700 px-4 py-2 rounded-lg text-sm">{msg}</div>}
+                  <span className="block">
+                    {groupedCandidates.length} thí sinh ({resultsFilteredByDeThi.length} lượt thi)
+                  </span>
+                </>
+              }
+              actions={
+                <>
+                  {hasThreshold && (
+                    <Badge variant="success" className="mr-2">
+                      Yêu cầu đạt: ≥ {selectedKyThi.minPassQuestions} câu đúng
+                    </Badge>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setSelectedExportexamPaperId(null)
+                      setIsExportModalOpen(true)
+                    }}
+                  >
+                    <Download className="h-4 w-4 mr-2" /> Xuất file Excel
+                  </Button>
+                </>
+              }
+            />
 
             {/* Stats */}
             <div className="grid grid-cols-4 gap-4">
               {(hasThreshold
                 ? [
-                    { label: 'Tổng lượt thi', value: resultsFilteredByDeThi.length, icon: Users, color: 'text-blue-500', bg: 'bg-blue-50', sub: 'Toàn bộ kỳ thi' },
-                    { label: 'Thí sinh Đạt', value: passCount, icon: CheckCircle2, color: 'text-emerald-500', bg: 'bg-emerald-50', sub: 'Số thí sinh đạt' },
-                    { label: 'Thí sinh Không đạt', value: failCount, icon: XCircle, color: 'text-rose-500', bg: 'bg-rose-50', sub: 'Số thí sinh không đạt' },
-                    { label: 'Tỷ lệ đạt', value: `${passRate.toFixed(1)}%`, icon: Trophy, color: 'text-indigo-500', bg: 'bg-indigo-50', sub: 'Tỷ lệ phần trăm đạt' },
+                    { label: 'Tổng lượt thi', value: resultsFilteredByDeThi.length, icon: Users, color: 'text-info', bg: 'bg-info/10', sub: 'Toàn bộ kỳ thi' },
+                    { label: 'Thí sinh Đạt', value: passCount, icon: CheckCircle2, color: 'text-success', bg: 'bg-success/10', sub: 'Số thí sinh đạt' },
+                    { label: 'Thí sinh Không đạt', value: failCount, icon: XCircle, color: 'text-destructive', bg: 'bg-destructive/10', sub: 'Số thí sinh không đạt' },
+                    { label: 'Tỷ lệ đạt', value: `${passRate.toFixed(1)}%`, icon: Trophy, color: 'text-primary', bg: 'bg-primary/10', sub: 'Tỷ lệ phần trăm đạt' },
                   ]
                 : [
-                    { label: 'Tổng lượt thi', value: resultsFilteredByDeThi.length, icon: Users, color: 'text-blue-500', bg: 'bg-blue-50', sub: 'Toàn bộ kỳ thi' },
-                    { label: 'Điểm TB', value: avgScore.toFixed(2), icon: Trophy, color: 'text-green-500', bg: 'bg-green-50', sub: 'Điểm số trung bình' },
-                    { label: 'Có gian lận', value: cheatingCount, icon: AlertTriangle, color: 'text-red-500', bg: 'bg-red-50', sub: 'Số ca cảnh báo' },
-                    { label: 'Thi lại', value: retakeCount, icon: RefreshCw, color: 'text-orange-500', bg: 'bg-orange-50', sub: 'Lượt thi lại' },
+                    { label: 'Tổng lượt thi', value: resultsFilteredByDeThi.length, icon: Users, color: 'text-info', bg: 'bg-info/10', sub: 'Toàn bộ kỳ thi' },
+                    { label: 'Điểm TB', value: avgScore.toFixed(2), icon: Trophy, color: 'text-success', bg: 'bg-success/10', sub: 'Điểm số trung bình' },
+                    { label: 'Có gian lận', value: cheatingCount, icon: AlertTriangle, color: 'text-destructive', bg: 'bg-destructive/10', sub: 'Số ca cảnh báo' },
+                    { label: 'Thi lại', value: retakeCount, icon: RefreshCw, color: 'text-warning-text', bg: 'bg-warning/15', sub: 'Lượt thi lại' },
                   ]
               ).map(s => (
-                <div key={s.label} className="bg-white rounded-xl border p-4 shadow-sm hover:shadow-md transition-shadow">
+                <Card key={s.label} className="p-4 hover:shadow-md transition-shadow">
                   <div className={`inline-flex p-1.5 rounded-lg ${s.bg} mb-2`}>
                     <s.icon className={`h-4 w-4 ${s.color}`} />
                   </div>
-                  <p className="text-xl font-bold text-gray-900">{s.value}</p>
-                  <p className="text-xs text-gray-500">{s.label}</p>
-                  <p className="text-[10px] text-gray-400 mt-0.5">{s.sub}</p>
-                </div>
+                  <p className="text-xl font-bold text-foreground">{s.value}</p>
+                  <p className="text-xs text-muted-foreground">{s.label}</p>
+                  <p className="text-[10px] text-muted-foreground/70 mt-0.5">{s.sub}</p>
+                </Card>
               ))}
             </div>
 
             {/* Filters */}
-            <div className="flex gap-3">
-              <div className="relative flex-1 max-w-sm">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <div className="flex flex-wrap gap-3">
+              <div className="relative flex-1 min-w-[180px] max-w-sm">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input placeholder="Tìm thí sinh..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
               </div>
 
               {uniqueDeThis.length > 0 && (
-                <select
-                  value={selectedexamPaperId || ''}
-                  onChange={(e) => {
-                    const val = e.target.value ? Number(e.target.value) : null
-                    setSelectedexamPaperId(val)
+                <Select
+                  value={selectedexamPaperId != null ? String(selectedexamPaperId) : '__all__'}
+                  onValueChange={(v) => {
+                    setSelectedexamPaperId(v === '__all__' ? null : Number(v))
                     setSelectedexamSubmissionIdByUser({})
                   }}
-                  className="border rounded-lg px-3 py-2 text-sm text-gray-600 bg-white"
                 >
-                  <option value="">Tất cả đề thi</option>
-                  {uniqueDeThis.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.examPaperName || d.examPaperCode}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger className="w-auto text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">Tất cả đề thi</SelectItem>
+                    {uniqueDeThis.map((d) => (
+                      <SelectItem key={d.id} value={String(d.id)}>
+                        {d.examPaperName || d.examPaperCode}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               )}
               {hasThreshold ? (
-                <select value={filterXepLoai} onChange={e => setFilterXepLoai(e.target.value)}
-                  className="border rounded-lg px-3 py-2 text-sm text-gray-600 bg-white">
-                  <option value="">Tất cả kết quả</option>
-                  <option value="Đạt">Đạt (≥ {selectedKyThi.minPassQuestions} câu)</option>
-                  <option value="Không đạt">Không đạt (&lt; {selectedKyThi.minPassQuestions} câu)</option>
-                </select>
+                <Select value={filterXepLoai || '__all__'} onValueChange={(v) => setFilterXepLoai(v === '__all__' ? '' : v)}>
+                  <SelectTrigger className="w-auto text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">Tất cả kết quả</SelectItem>
+                    <SelectItem value="Đạt">Đạt (≥ {selectedKyThi.minPassQuestions} câu)</SelectItem>
+                    <SelectItem value="Không đạt">Không đạt (&lt; {selectedKyThi.minPassQuestions} câu)</SelectItem>
+                  </SelectContent>
+                </Select>
               ) : (
-                <select value={filterXepLoai} onChange={e => setFilterXepLoai(e.target.value)}
-                  className="border rounded-lg px-3 py-2 text-sm text-gray-600 bg-white">
-                  <option value="">Tất cả xếp loại</option>
-                  <option value="Xuất sắc">Xuất sắc (≥9.0)</option>
-                  <option value="Giỏi">Giỏi (≥8.0)</option>
-                  <option value="Khá">Khá (≥6.5)</option>
-                  <option value="Trung bình">Trung bình (≥5.0)</option>
-                  <option value="Không đạt">Không đạt (&lt;5.0)</option>
-                </select>
+                <Select value={filterXepLoai || '__all__'} onValueChange={(v) => setFilterXepLoai(v === '__all__' ? '' : v)}>
+                  <SelectTrigger className="w-auto text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">Tất cả xếp loại</SelectItem>
+                    <SelectItem value="Xuất sắc">Xuất sắc (≥9.0)</SelectItem>
+                    <SelectItem value="Giỏi">Giỏi (≥8.0)</SelectItem>
+                    <SelectItem value="Khá">Khá (≥6.5)</SelectItem>
+                    <SelectItem value="Trung bình">Trung bình (≥5.0)</SelectItem>
+                    <SelectItem value="Không đạt">Không đạt (&lt;5.0)</SelectItem>
+                  </SelectContent>
+                </Select>
               )}
             </div>
 
             {loading ? (
-              <div className="text-center py-12 text-gray-400">Đang tải...</div>
+              <div className="space-y-2 rounded-xl border border-border overflow-hidden p-2">
+                {[1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="h-12 w-full" />
+                ))}
+              </div>
+            ) : filtered.length === 0 ? (
+              <div className="rounded-xl border-2 border-dashed border-border">
+                <EmptyState icon={Trophy} title="Chưa có kết quả" />
+              </div>
             ) : (
-              <div className="bg-white rounded-xl border overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-gray-50 border-b">
-                    <tr>
-                      <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Thí sinh</th>
-                      <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Đề thi</th>
-                      <th className="text-center px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Điểm</th>
-                      <th className="text-center px-4 py-3 font-medium text-gray-600 whitespace-nowrap">
+              <TableContainer>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Thí sinh</TableHead>
+                      <TableHead>Đề thi</TableHead>
+                      <TableHead className="text-center">Điểm</TableHead>
+                      <TableHead className="text-center">
                         {hasThreshold ? 'Kết quả' : 'Xếp loại'}
-                      </th>
-                      <th className="text-center px-4 py-3 font-medium text-gray-600 whitespace-nowrap">⚠ Gian lận</th>
-                      <th className="text-center px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Lần thi</th>
-                      <th className="text-center px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Công bố điểm</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {filtered.length === 0 ? (
-                      <tr><td colSpan={7} className="text-center py-12 text-gray-400">Chưa có kết quả</td></tr>
-                    ) : filtered.map(({ userKey, attempts, selectedAttempt: r }) => (
-                      <tr key={r.examSubmissionId} className="hover:bg-gray-50">
-                        <td className="px-4 py-3">
-                          <p className="font-medium text-gray-800">{r.fullName || r.username || '—'}</p>
-                          {r.employeeCode && <p className="text-xs text-gray-400">{r.employeeCode}</p>}
-                          {r.department && <p className="text-xs text-blue-400">{r.department}</p>}
-                        </td>
-                        <td className="px-4 py-3">
-                          <p className="text-gray-700">{r.examPaperName || r.examPaperCode || '—'}</p>
-                        </td>
-                        <td className="px-4 py-3 text-center">
+                      </TableHead>
+                      <TableHead className="text-center">⚠ Gian lận</TableHead>
+                      <TableHead className="text-center">Lần thi</TableHead>
+                      <TableHead className="text-center">Công bố điểm</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filtered.map(({ userKey, attempts, selectedAttempt: r }) => (
+                      <TableRow key={r.examSubmissionId}>
+                        <TableCell>
+                          <p className="font-medium text-foreground/90">{r.fullName || r.username || '—'}</p>
+                          {r.employeeCode && <p className="text-xs text-muted-foreground">{r.employeeCode}</p>}
+                          {r.department && <p className="text-xs text-info/70">{r.department}</p>}
+                        </TableCell>
+                        <TableCell>
+                          <p className="text-foreground/80">{r.examPaperName || r.examPaperCode || '—'}</p>
+                        </TableCell>
+                        <TableCell className="text-center">
                           <span className={`text-lg ${xepLoaiColor(r.totalScore)}`}>
                             {r.totalScore !== undefined ? r.totalScore.toFixed(1) : '—'}
                           </span>
                           {r.correctAnswers !== undefined && r.totalQuestions && (
-                            <p className="text-xs text-gray-400">{r.correctAnswers}/{r.totalQuestions} câu</p>
+                            <p className="text-xs text-muted-foreground">{r.correctAnswers}/{r.totalQuestions} câu</p>
                           )}
-                        </td>
-                        <td className="px-4 py-3 text-center font-medium">
+                        </TableCell>
+                        <TableCell className="text-center font-medium">
                           {r.totalScore !== undefined ? (
                             hasThreshold ? (
                               (r.correctAnswers ?? 0) >= selectedKyThi.minPassQuestions! ? (
-                                <span className="text-xs px-2 py-0.5 rounded-full font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                  ✓ Đạt
-                                </span>
+                                <Badge variant="success">✓ Đạt</Badge>
                               ) : (
-                                <span className="text-xs px-2 py-0.5 rounded-full font-semibold bg-rose-100 text-rose-800 border border-rose-200">
-                                  ✗ Không đạt
-                                </span>
+                                <Badge variant="danger">✗ Không đạt</Badge>
                               )
                             ) : (
-                              <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                                r.totalScore >= 9 ? 'bg-emerald-100 text-emerald-700' :
-                                r.totalScore >= 8 ? 'bg-blue-100 text-blue-700' :
-                                r.totalScore >= 6.5 ? 'bg-indigo-100 text-indigo-700' :
-                                r.totalScore >= 5 ? 'bg-yellow-100 text-yellow-700' :
-                                'bg-red-100 text-red-700'
-                              }`}>{getClassification(r.totalScore)}</span>
+                              <Badge variant={getClassificationVariant(r.totalScore)}>{getClassification(r.totalScore)}</Badge>
                             )
-                          ) : <span className="text-gray-400">—</span>}
-                        </td>
-                        <td className="px-4 py-3 text-center">
+                          ) : <span className="text-muted-foreground">—</span>}
+                        </TableCell>
+                        <TableCell className="text-center">
                           {(r.warningCount ?? 0) > 0 || (r.cheatingCount ?? 0) > 0 ? (
                             <div>
-                              <span className={r.warningCount ? "text-red-600 font-semibold" : "text-gray-500 font-medium"}>
+                              <span className={r.warningCount ? "text-destructive font-semibold" : "text-muted-foreground font-medium"}>
                                 {r.warningCount ?? 0} lần
                               </span>
                               {(r.cheatingCount ?? 0) > (r.warningCount ?? 0) && (
-                                <p className="text-xs text-gray-400">tổng: {r.cheatingCount}</p>
+                                <p className="text-xs text-muted-foreground">tổng: {r.cheatingCount}</p>
                               )}
                             </div>
-                          ) : <span className="text-gray-400">0 lần</span>}
-                        </td>
-                        <td className="px-4 py-3 text-center">
+                          ) : <span className="text-muted-foreground">0 lần</span>}
+                        </TableCell>
+                        <TableCell className="text-center">
                           {attempts.length > 1 ? (
-                            <select
-                              className="h-8 rounded-lg border border-gray-200 bg-gray-50/50 hover:bg-white hover:border-blue-400 px-2.5 py-1 text-xs font-semibold text-gray-700 shadow-sm transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                              value={r.examSubmissionId}
-                              onChange={(e) => {
-                                const examSubmissionId = Number(e.target.value)
+                            <Select
+                              value={String(r.examSubmissionId)}
+                              onValueChange={(v) => {
                                 setSelectedexamSubmissionIdByUser((prev) => ({
                                   ...prev,
-                                  [userKey]: examSubmissionId,
+                                  [userKey]: Number(v),
                                 }))
                               }}
                             >
-                              {attempts.map((attempt, index) => (
-                                <option key={attempt.examSubmissionId} value={attempt.examSubmissionId}>
-                                  Lần {index + 1}
-                                </option>
-                              ))}
-                            </select>
+                              <SelectTrigger className="h-8 w-auto text-xs font-semibold">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {attempts.map((attempt, index) => (
+                                  <SelectItem key={attempt.examSubmissionId} value={String(attempt.examSubmissionId)}>
+                                    Lần {index + 1}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
                           ) : (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded bg-gray-100 text-xs font-semibold text-gray-600 border border-gray-200">
-                              Lần 1
-                            </span>
+                            <Badge variant="neutral">Lần 1</Badge>
                           )}
-                        </td>
-                        <td className="px-4 py-3 text-center">
+                        </TableCell>
+                        <TableCell className="text-center">
                           <button
                             className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition-colors ${
                               r.examPaperId && visibility[r.examPaperId]
-                                ? 'bg-green-50 text-green-700 border-green-200'
-                                : 'bg-gray-50 text-gray-500 border-gray-200'
+                                ? 'bg-success/10 text-success border-success/30'
+                                : 'bg-muted text-muted-foreground border-border'
                             }`}
                             disabled={togglingId === r.examPaperId}
                             onClick={() => r.examPaperId && handleToggleVisibility(r.examPaperId, visibility[r.examPaperId] ?? false)}
@@ -1067,61 +1095,61 @@ export function ResultsByKyThiPage() {
                               : <><EyeOff className="h-3 w-3" /> Chưa bật</>
                             }
                           </button>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </TableBody>
+                </Table>
+              </TableContainer>
             )}
           </div>
         )}
       </div>
 
       {/* Export Selection Modal */}
-      {isExportModalOpen && selectedKyThi && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-xl shadow-xl border max-w-md w-full overflow-hidden transform transition-all animate-in zoom-in-95 duration-200">
-            <div className="px-6 py-4 border-b flex justify-between items-center bg-gray-50/50">
-              <h3 className="font-bold text-gray-900 text-lg flex items-center gap-2">
-                <Download className="h-5 w-5 text-blue-500" /> Xuất kết quả ra Excel
-              </h3>
-              <button
-                onClick={() => setIsExportModalOpen(false)}
-                className="text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-lg hover:bg-gray-100"
-              >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            
-            <div className="p-6 space-y-4">
-              <p className="text-sm text-gray-500">
-                Chọn đề thi bạn muốn xuất kết quả Excel cho kỳ thi <span className="font-semibold text-gray-700">"{selectedKyThi.campaignName}"</span>.
-              </p>
-              
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Chọn đề thi</label>
-                <select
-                  value={selectedExportexamPaperId || ''}
-                  onChange={(e) => {
-                    const val = e.target.value ? Number(e.target.value) : null
-                    setSelectedExportexamPaperId(val)
-                  }}
-                  className="w-full border rounded-lg px-3 py-2 text-sm text-gray-700 bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none transition-all"
+      <Dialog open={isExportModalOpen} onOpenChange={setIsExportModalOpen}>
+        {selectedKyThi && (
+          <DialogContent className="max-w-md p-0 gap-0 overflow-hidden" hideClose>
+            <div className="px-6 py-4 border-b border-border flex justify-between items-center bg-muted/40">
+              <DialogTitle className="font-bold text-foreground text-lg flex items-center gap-2">
+                <Download className="h-5 w-5 text-info" /> Xuất kết quả ra Excel
+              </DialogTitle>
+              <DialogClose asChild>
+                <button
+                  className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded-lg hover:bg-muted"
                 >
-                  <option value="">Tất cả đề thi ({uniqueDeThis.length})</option>
-                  {uniqueDeThis.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.examPaperName || d.examPaperCode}
-                    </option>
-                  ))}
-                </select>
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </DialogClose>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Chọn đề thi bạn muốn xuất kết quả Excel cho kỳ thi <span className="font-semibold text-foreground/80">"{selectedKyThi.campaignName}"</span>.
+              </p>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Chọn đề thi</label>
+                <Select
+                  value={selectedExportexamPaperId != null ? String(selectedExportexamPaperId) : '__all__'}
+                  onValueChange={(v) => setSelectedExportexamPaperId(v === '__all__' ? null : Number(v))}
+                >
+                  <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">Tất cả đề thi ({uniqueDeThis.length})</SelectItem>
+                    {uniqueDeThis.map((d) => (
+                      <SelectItem key={d.id} value={String(d.id)}>
+                        {d.examPaperName || d.examPaperCode}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
-            
-            <div className="px-6 py-4 bg-gray-50 flex justify-end gap-3 border-t">
+
+            <div className="px-6 py-4 bg-muted/40 flex justify-end gap-3 border-t border-border">
               <Button
                 variant="outline"
                 onClick={() => setIsExportModalOpen(false)}
@@ -1133,14 +1161,13 @@ export function ResultsByKyThiPage() {
                   handleExportResults(selectedExportexamPaperId)
                   setIsExportModalOpen(false)
                 }}
-                className="bg-blue-600 text-white hover:bg-blue-700"
               >
                 Xuất Excel
               </Button>
             </div>
-          </div>
-        </div>
-      )}
+          </DialogContent>
+        )}
+      </Dialog>
     </div>
   )
 }

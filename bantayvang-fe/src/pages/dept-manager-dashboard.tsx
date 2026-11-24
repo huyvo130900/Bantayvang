@@ -4,6 +4,7 @@ import type { DepartmentDashboardDto } from '@/features/departments/types'
 import { departmentApi } from '@/features/departments/api'
 import { FileQuestion, Users, BarChart3, CalendarDays, ChevronRight, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { PageHeader } from '@/components/ui/page-header'
 
 export function DeptManagerDashboard() {
   const navigate = useNavigate()
@@ -43,65 +44,60 @@ export function DeptManagerDashboard() {
       label: 'Câu hỏi',
       value: dashboard?.totalQuestions ?? 0,
       icon: FileQuestion,
-      color: 'text-blue-500',
-      bg: 'bg-blue-50',
+      color: 'text-info',
+      bg: 'bg-info/10',
       path: '/dept-manager/questions',
     },
     {
       label: 'Kỳ thi',
       value: dashboard?.totalExams ?? 0,
       icon: CalendarDays,
-      color: 'text-purple-500',
-      bg: 'bg-purple-50',
+      color: 'text-purple-500 dark:text-purple-400',
+      bg: 'bg-purple-50 dark:bg-purple-950/40',
       path: '/dept-manager/ky-thi',
     },
     {
       label: 'Thí sinh',
       value: dashboard?.totalCandidates ?? 0,
       icon: Users,
-      color: 'text-green-500',
-      bg: 'bg-green-50',
+      color: 'text-success',
+      bg: 'bg-success/10',
       path: '/dept-manager/results',
     },
     {
       label: 'Điểm TB',
-      value: (dashboard?.averageScore ?? 0) > 0 
-        ? dashboard!.averageScore.toFixed(1) 
+      value: (dashboard?.averageScore ?? 0) > 0
+        ? dashboard!.averageScore.toFixed(1)
         : '—',
       icon: BarChart3,
-      color: 'text-orange-500',
-      bg: 'bg-orange-50',
+      color: 'text-orange-500 dark:text-orange-400',
+      bg: 'bg-orange-50 dark:bg-orange-950/40',
       path: '/dept-manager/results',
     },
   ]
 
   return (
     <div className="p-4 sm:p-6 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Tổng quan</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            {dashboard?.departmentName
-              ? `Khoa: ${dashboard.departmentName}`
-              : 'Dashboard Quản lý Khoa'}
-          </p>
-        </div>
-        <Button variant="ghost" size="sm" onClick={() => loadDashboard(true)} disabled={loading} className="w-full sm:w-auto justify-center">
-          <RefreshCw className={`h-4 w-4 mr-1 ${loading ? 'animate-spin' : ''}`} />
-          Làm mới
-        </Button>
-      </div>
+      <PageHeader
+        title="Tổng quan"
+        description={dashboard?.departmentName ? `Khoa: ${dashboard.departmentName}` : 'Dashboard Quản lý Khoa'}
+        actions={
+          <Button variant="ghost" size="sm" onClick={() => loadDashboard(true)} disabled={loading} className="w-full sm:w-auto justify-center">
+            <RefreshCw className={`h-4 w-4 mr-1 ${loading ? 'animate-spin' : ''}`} />
+            Làm mới
+          </Button>
+        }
+      />
 
       {/* Error banner */}
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">
+        <div className="bg-destructive/10 border border-destructive/20 text-destructive rounded-lg px-4 py-3 text-sm">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="text-center py-12 text-gray-400">Đang tải...</div>
+        <div className="text-center py-12 text-muted-foreground">Đang tải...</div>
       ) : (
         <>
           {/* Stats grid */}
@@ -110,22 +106,22 @@ export function DeptManagerDashboard() {
               <button
                 key={s.label}
                 onClick={() => navigate(s.path)}
-                className="bg-white rounded-xl border p-4 sm:p-5 text-left hover:shadow-md transition-shadow"
+                className="bg-card rounded-xl border border-border p-4 sm:p-5 text-left hover:shadow-md transition-shadow"
               >
                 <div className={`inline-flex p-2 rounded-lg ${s.bg} mb-3`}>
                   <s.icon className={`h-5 w-5 ${s.color}`} />
                 </div>
-                <p className="text-xl sm:text-2xl font-bold text-gray-900">{s.value}</p>
-                <p className="text-xs sm:text-sm text-gray-500 mt-1">{s.label}</p>
+                <p className="text-xl sm:text-2xl font-bold text-foreground">{s.value}</p>
+                <p className="text-xs sm:text-sm text-muted-foreground mt-1">{s.label}</p>
               </button>
             ))}
           </div>
 
           {/* Kỳ thi gần đây */}
-          <div className="bg-white rounded-xl border">
-            <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b">
-              <h2 className="font-semibold text-gray-800 flex items-center gap-2">
-                <CalendarDays className="h-4 w-4 text-blue-500" />
+          <div className="bg-card rounded-xl border border-border">
+            <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-border">
+              <h2 className="font-semibold text-foreground flex items-center gap-2">
+                <CalendarDays className="h-4 w-4 text-info" />
                 Kỳ thi của khoa
               </h2>
               <Button variant="ghost" size="sm" onClick={() => navigate('/dept-manager/ky-thi')}>
@@ -134,34 +130,34 @@ export function DeptManagerDashboard() {
             </div>
 
             {!dashboard?.recentCampaigns?.length ? (
-              <div className="text-center py-12 text-gray-400">Chưa có kỳ thi nào</div>
+              <div className="text-center py-12 text-muted-foreground">Chưa có kỳ thi nào</div>
             ) : (
               <div className="divide-y">
                 {dashboard.recentCampaigns.map(kt => (
                   <div
                     key={kt.id}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between px-4 sm:px-6 py-4 hover:bg-gray-50 cursor-pointer gap-2"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between px-4 sm:px-6 py-4 hover:bg-muted cursor-pointer gap-2"
                     onClick={() => navigate('/dept-manager/ky-thi')}
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="font-medium text-gray-800 truncate">{kt.campaignName}</p>
-                      <p className="text-xs text-gray-400 mt-0.5">
+                      <p className="font-medium text-foreground truncate">{kt.campaignName}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         {kt.examCount} đề thi • {kt.candidateCount} thí sinh
                       </p>
                     </div>
                     <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto shrink-0 mt-1 sm:mt-0">
                       <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
                         kt.status === 'DangDienRa'
-                          ? 'bg-green-100 text-green-700'
+                          ? 'bg-success/10 text-success'
                           : kt.status === 'DaKetThuc'
-                          ? 'bg-gray-100 text-gray-500'
-                          : 'bg-yellow-100 text-yellow-700'
+                          ? 'bg-muted text-muted-foreground'
+                          : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400'
                       }`}>
                         {kt.status === 'DangDienRa' ? 'Đang diễn ra'
                           : kt.status === 'DaKetThuc' ? 'Đã kết thúc'
                           : 'Chuẩn bị'}
                       </span>
-                      <ChevronRight className="h-4 w-4 text-gray-400 hidden sm:block" />
+                      <ChevronRight className="h-4 w-4 text-muted-foreground hidden sm:block" />
                     </div>
                   </div>
                 ))}

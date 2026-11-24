@@ -3,6 +3,7 @@ import { examCampaignApi } from '../api'
 import type { ExamCampaignDto, ExamCampaignEligibilityDto, AssignFromExcelResultDto } from '../types'
 import { Button } from '@/components/ui/button'
 import { X, Search, Upload } from 'lucide-react'
+import { Dialog, DialogContent, DialogClose, DialogTitle } from '@/components/ui/dialog'
 
 interface EligibilityDialogProps {
   open: boolean
@@ -72,16 +73,18 @@ export function EligibilityDialog({ open, examCampaign, onClose }: EligibilityDi
   const submittedCount = rows.filter((r) => r.hasSubmitted).length
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[85vh] overflow-y-auto">
-        <div className="flex items-center justify-between p-4 border-b sticky top-0 bg-white z-10">
+    <Dialog open={open} onOpenChange={(o) => { if (!o && !isUploading) onClose() }}>
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto p-0 gap-0" hideClose>
+        <div className="flex items-center justify-between p-4 border-b sticky top-0 bg-card z-10">
           <div>
-            <h2 className="text-lg font-semibold">Ai được thi / ai đã thi</h2>
-            <p className="text-sm text-gray-500">{examCampaign.campaignName}</p>
+            <DialogTitle className="text-lg font-semibold">Ai được thi / ai đã thi</DialogTitle>
+            <p className="text-sm text-muted-foreground">{examCampaign.campaignName}</p>
           </div>
-          <Button variant="ghost" size="icon" onClick={onClose}>
-            <X className="h-4 w-4" />
-          </Button>
+          <DialogClose asChild>
+            <Button variant="ghost" size="icon">
+              <X className="h-4 w-4" />
+            </Button>
+          </DialogClose>
         </div>
 
         <div className="p-4 space-y-3">
@@ -156,10 +159,10 @@ export function EligibilityDialog({ open, examCampaign, onClose }: EligibilityDi
           </div>
 
           <div className="flex justify-end pt-2 border-t">
-            <Button variant="outline" onClick={onClose}>Đóng</Button>
+            <Button variant="outline" onClick={onClose} disabled={isUploading}>Đóng</Button>
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

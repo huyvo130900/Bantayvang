@@ -5,7 +5,10 @@ import { createQuestionSchema, type CreateQuestionFormData } from '../schemas'
 import type { QuestionDto, LoaicauhoiDto } from '../types'
 import { Button } from '@/components/ui/button'
 import { ChoiceEditor } from './choice-editor'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Dialog, DialogContent, DialogClose, DialogTitle } from '@/components/ui/dialog'
 import { X, ImagePlus, Trash2 } from 'lucide-react'
+import { toast } from '@/lib/toast'
 import apiClient from '@/lib/axios'
 import type { ApiResponse } from '@/types'
 import { questionsApi } from '../api'
@@ -158,7 +161,7 @@ export function QuestionFormDialog({
         setImagePreview(url)
       }
     } catch {
-      alert('Upload ảnh thất bại')
+      toast.error('Upload ảnh thất bại')
     } finally {
       setUploadingImage(false)
       if (imgInputRef.current) imgInputRef.current.value = ''
@@ -200,15 +203,17 @@ export function QuestionFormDialog({
   })
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between p-4 border-b sticky top-0 bg-white z-10">
-          <h2 className="text-lg font-semibold">
+    <Dialog open={open} onOpenChange={(o) => { if (!o && !isLoading && !uploadingImage) onClose() }}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-0 gap-0" hideClose>
+        <div className="flex items-center justify-between p-4 border-b sticky top-0 bg-card z-10">
+          <DialogTitle className="text-lg font-semibold">
             {isEdit ? 'Sửa câu hỏi' : 'Thêm câu hỏi mới'}
-          </h2>
-          <Button variant="ghost" size="icon" onClick={onClose}>
-            <X className="h-4 w-4" />
-          </Button>
+          </DialogTitle>
+          <DialogClose asChild>
+            <Button variant="ghost" size="icon">
+              <X className="h-4 w-4" />
+            </Button>
+          </DialogClose>
         </div>
 
         <form onSubmit={handleFormSubmit} className="p-5 space-y-4">
@@ -239,47 +244,71 @@ export function QuestionFormDialog({
           {/* Metadata row */}
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-1">
-              <label className="text-sm font-medium text-gray-700">Loại câu hỏi</label>
-              <select
-                {...form.register('questionCategoryId', { valueAsNumber: true })}
-                className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                <option value="">-- Chọn loại --</option>
-                {questionTypes.map((t) => (
-                  <option key={t.id} value={t.id}>{t.categoryName}</option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1">
-              <label className="text-sm font-medium text-gray-700">Khoa/Phòng</label>
-              <select
-                {...form.register('department')}
-                disabled={!!defaultKhoaPhong}
-                className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-75 disabled:bg-gray-100"
-              >
-                {defaultKhoaPhong ? (
-                  <option value={defaultKhoaPhong}>{defaultKhoaPhong}</option>
-                ) : (
-                  <>
-                    <option value="">-- Chọn khoa/phòng --</option>
-                    {khoaList.map((k) => (
-                      <option key={k} value={k}>{k}</option>
-                    ))}
-                  </>
+              <label className="text-sm font-medium text-foreground">Loại câu hỏi</label>
+              <Controller
+                control={form.control}
+                name="questionCategoryId"
+                render={({ field }) => (
+                  <Select
+                    value={field.value != null ? String(field.value) : '__none__'}
+                    onValueChange={(v) => field.onChange(v === '__none__' ? undefined : Number(v))}
+                  >
+                    <SelectTrigger className="w-full"><SelectValue placeholder="-- Chọn loại --" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">-- Chọn loại --</SelectItem>
+                      {questionTypes.map((t) => (
+                        <SelectItem key={t.id} value={String(t.id)}>{t.categoryName}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 )}
-              </select>
+              />
             </div>
             <div className="space-y-1">
-              <label className="text-sm font-medium text-gray-700">Mức độ khó *</label>
-              <select
-                {...form.register('difficulty')}
-                className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                <option value="">-- Chọn độ khó --</option>
-                <option value="Dễ">Dễ</option>
-                <option value="Trung bình">Trung bình</option>
-                <option value="Khó">Khó</option>
-              </select>
+              <label className="text-sm font-medium text-foreground">Khoa/Phòng</label>
+              <Controller
+                control={form.control}
+                name="department"
+                render={({ field }) => (
+                  <Select
+                    value={defaultKhoaPhong || field.value || '__none__'}
+                    onValueChange={(v) => field.onChange(v === '__none__' ? '' : v)}
+                    disabled={!!defaultKhoaPhong}
+                  >
+                    <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {defaultKhoaPhong ? (
+                        <SelectItem value={defaultKhoaPhong}>{defaultKhoaPhong}</SelectItem>
+                      ) : (
+                        <>
+                          <SelectItem value="__none__">-- Chọn khoa/phòng --</SelectItem>
+                          {khoaList.map((k) => (
+                            <SelectItem key={k} value={k}>{k}</SelectItem>
+                          ))}
+                        </>
+                      )}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-sm font-medium text-foreground">Mức độ khó *</label>
+              <Controller
+                control={form.control}
+                name="difficulty"
+                render={({ field }) => (
+                  <Select value={field.value || '__none__'} onValueChange={(v) => field.onChange(v === '__none__' ? '' : v)}>
+                    <SelectTrigger className="w-full"><SelectValue placeholder="-- Chọn độ khó --" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">-- Chọn độ khó --</SelectItem>
+                      <SelectItem value="Dễ">Dễ</SelectItem>
+                      <SelectItem value="Trung bình">Trung bình</SelectItem>
+                      <SelectItem value="Khó">Khó</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              />
             </div>
           </div>
 
@@ -362,8 +391,8 @@ export function QuestionFormDialog({
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }
 

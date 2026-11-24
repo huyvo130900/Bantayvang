@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import { useAppDispatch, useAppSelector } from '@/app/hooks'
+import { useAppDispatch, useAppSelector, useIsDeptManager } from '@/app/hooks'
 import { fetchUsers, createUser, updateUser, toggleUserStatus, setFilter, deleteUser, restoreUser, hardDeleteUser, bulkDeleteUsers, bulkHardDeleteUsers } from '../slice'
 import { usersApi } from '../api'
 import { UserFilter } from '../components/user-filter'
@@ -11,22 +11,26 @@ import type { UserDto, UserFilterDto } from '../types'
 import type { CreateUserFormData, UpdateUserFormData } from '../schemas'
 import { Button } from '@/components/ui/button'
 import { ChevronLeft, ChevronRight, RefreshCw, FileSpreadsheet } from 'lucide-react'
+import { toast } from '@/lib/toast'
+import { useConfirm } from '@/components/ui/confirm-dialog'
+import { PageHeader } from '@/components/ui/page-header'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Checkbox } from '@/components/ui/checkbox'
 
 export function UsersPage() {
   const dispatch = useAppDispatch()
   const { users, isLoading, filter } = useAppSelector((state) => state.users)
   const currentUser = useAppSelector((state) => state.auth.user)
 
-  const isDeptManager = currentUser?.role === 'DeptManager' || currentUser?.roleName === 'DeptManager'
+  const isDeptManager = useIsDeptManager()
   const myKhoa = currentUser?.deptManagerDeptName || currentUser?.department || null
 
+  const confirm = useConfirm()
   const [formOpen, setFormOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<UserDto | null>(null)
   const [resetPwUser, setResetPwUser] = useState<UserDto | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const [successMsg, setSuccessMsg] = useState<string | null>(null)
-  const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [selectedIds, setSelectedIds] = useState<number[]>([])
 
   useEffect(() => {
@@ -52,16 +56,6 @@ export function UsersPage() {
     [dispatch, isDeptManager, myKhoa]
   )
 
-  const showMsg = (msg: string, isError = false) => {
-    if (isError) {
-      setErrorMsg(msg)
-      setTimeout(() => setErrorMsg(null), 4000)
-    } else {
-      setSuccessMsg(msg)
-      setTimeout(() => setSuccessMsg(null), 3000)
-    }
-  }
-
   const handleCreate = () => { setEditingUser(null); setFormOpen(true) }
   const handleEdit = (user: UserDto) => { setEditingUser(user); setFormOpen(true) }
 
@@ -80,70 +74,80 @@ export function UsersPage() {
 
       if (editingUser) {
         await dispatch(updateUser({ id: editingUser.id, data: sanitizedData as any })).unwrap()
-        showMsg('Cập nhật người dùng thành công')
+        toast.success('Cập nhật người dùng thành công')
       } else {
         await dispatch(createUser(sanitizedData as any)).unwrap()
-        showMsg('Tạo tài khoản thành công')
+        toast.success('Tạo tài khoản thành công')
       }
       setFormOpen(false)
       dispatch(fetchUsers(filter))
     } catch (err: any) {
       const errorMessage = typeof err === 'string' ? err : (err as { message?: string })?.message || 'Có lỗi xảy ra'
-      showMsg(errorMessage, true)
+      toast.error(errorMessage)
     } finally {
       setSubmitting(false)
     }
   }
 
   async function handleDelete(user: UserDto) {
-    if (!window.confirm(`Bạn có chắc chắn muốn xóa tài khoản "${user.fullName || user.username}" không?\nTài khoản sẽ được đưa vào Thùng rác và có thể khôi phục lại sau.`)) {
-      return
-    }
-    
+    const ok = await confirm({
+      title: `Xóa tài khoản "${user.fullName || user.username}"?`,
+      description: 'Tài khoản sẽ được đưa vào Thùng rác và có thể khôi phục lại sau.',
+      variant: 'destructive',
+      confirmText: 'Xóa',
+    })
+    if (!ok) return
+
     setSubmitting(true)
     try {
       await dispatch(deleteUser(user.id)).unwrap()
-      showMsg('Xóa tài khoản thành công')
+      toast.success('Xóa tài khoản thành công')
       dispatch(fetchUsers(filter))
     } catch (err: any) {
       const errorMessage = typeof err === 'string' ? err : (err as { message?: string })?.message || 'Có lỗi xảy ra khi xóa'
-      showMsg(errorMessage, true)
+      toast.error(errorMessage)
     } finally {
       setSubmitting(false)
     }
   }
 
   async function handleRestore(user: UserDto) {
-    if (!window.confirm(`Bạn có chắc chắn muốn khôi phục tài khoản "${user.fullName || user.username}" không?`)) {
-      return
-    }
-    
+    const ok = await confirm({
+      title: `Khôi phục tài khoản "${user.fullName || user.username}"?`,
+      confirmText: 'Khôi phục',
+    })
+    if (!ok) return
+
     setSubmitting(true)
     try {
       await dispatch(restoreUser(user.id)).unwrap()
-      showMsg('Khôi phục tài khoản thành công')
+      toast.success('Khôi phục tài khoản thành công')
       dispatch(fetchUsers(filter))
     } catch (err: any) {
       const errorMessage = typeof err === 'string' ? err : (err as { message?: string })?.message || 'Có lỗi xảy ra khi khôi phục'
-      showMsg(errorMessage, true)
+      toast.error(errorMessage)
     } finally {
       setSubmitting(false)
     }
   }
 
   async function handleHardDelete(user: UserDto) {
-    if (!window.confirm(`XÓA VĨNH VIỄN: Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản "${user.fullName || user.username}" không?\nToàn bộ bài thi, điểm số và dữ liệu liên quan sẽ bị xóa sạch và KHÔNG THỂ HOÀN TÁC.`)) {
-      return
-    }
-    
+    const ok = await confirm({
+      title: `Xóa vĩnh viễn tài khoản "${user.fullName || user.username}"?`,
+      description: 'Toàn bộ bài thi, điểm số và dữ liệu liên quan sẽ bị xóa sạch và KHÔNG THỂ HOÀN TÁC.',
+      variant: 'destructive',
+      confirmText: 'Xóa vĩnh viễn',
+    })
+    if (!ok) return
+
     setSubmitting(true)
     try {
       await dispatch(hardDeleteUser(user.id)).unwrap()
-      showMsg('Xóa vĩnh viễn tài khoản thành công')
+      toast.success('Xóa vĩnh viễn tài khoản thành công')
       dispatch(fetchUsers(filter))
     } catch (err: any) {
       const errorMessage = typeof err === 'string' ? err : (err as { message?: string })?.message || 'Có lỗi xảy ra khi xóa vĩnh viễn'
-      showMsg(errorMessage, true)
+      toast.error(errorMessage)
     } finally {
       setSubmitting(false)
     }
@@ -161,29 +165,36 @@ export function UsersPage() {
     const isTrashMode = !!filter.includeDeleted
 
     if (isTrashMode) {
-      if (!window.confirm(`Bạn có chắc chắn muốn xóa vĩnh viễn ${selectedIds.length} tài khoản đã chọn không? Hành động này không thể hoàn tác và sẽ xóa tất cả dữ liệu bài thi liên quan!`)) {
-        return
-      }
+      const ok = await confirm({
+        title: `Xóa vĩnh viễn ${selectedIds.length} tài khoản đã chọn?`,
+        description: 'Hành động này không thể hoàn tác và sẽ xóa tất cả dữ liệu bài thi liên quan!',
+        variant: 'destructive',
+        confirmText: 'Xóa vĩnh viễn',
+      })
+      if (!ok) return
     } else {
-      if (!window.confirm(`Bạn có chắc chắn muốn đưa ${selectedIds.length} tài khoản đã chọn vào Thùng rác không?`)) {
-        return
-      }
+      const ok = await confirm({
+        title: `Đưa ${selectedIds.length} tài khoản đã chọn vào Thùng rác?`,
+        variant: 'destructive',
+        confirmText: 'Xóa',
+      })
+      if (!ok) return
     }
-    
+
     setSubmitting(true)
     try {
       if (isTrashMode) {
         const message = await dispatch(bulkHardDeleteUsers(selectedIds)).unwrap()
-        showMsg(message || `Đã xóa vĩnh viễn ${selectedIds.length} tài khoản thành công`)
+        toast.success(message || `Đã xóa vĩnh viễn ${selectedIds.length} tài khoản thành công`)
       } else {
         const message = await dispatch(bulkDeleteUsers(selectedIds)).unwrap()
-        showMsg(message || `Đã xóa ${selectedIds.length} tài khoản thành công`)
+        toast.success(message || `Đã xóa ${selectedIds.length} tài khoản thành công`)
       }
       setSelectedIds([])
       dispatch(fetchUsers(filter))
     } catch (err: any) {
       const errorMessage = typeof err === 'string' ? err : (err as { message?: string })?.message || 'Có lỗi xảy ra khi xóa hàng loạt'
-      showMsg(errorMessage, true)
+      toast.error(errorMessage)
     } finally {
       setSubmitting(false)
     }
@@ -191,16 +202,17 @@ export function UsersPage() {
 
   async function handleToggleStatus(user: UserDto) {
     const activate = !user.status
-    if (!window.confirm(
-      activate
+    const ok = await confirm({
+      title: activate
         ? `Kích hoạt tài khoản "${user.fullName || user.username}"?`
-        : `Vô hiệu hóa tài khoản "${user.fullName || user.username}"?`
-    )) return
+        : `Vô hiệu hóa tài khoản "${user.fullName || user.username}"?`,
+    })
+    if (!ok) return
     try {
       await dispatch(toggleUserStatus({ id: user.id, activate })).unwrap()
-      showMsg(activate ? 'Đã kích hoạt tài khoản' : 'Đã vô hiệu hóa tài khoản')
+      toast.success(activate ? 'Đã kích hoạt tài khoản' : 'Đã vô hiệu hóa tài khoản')
     } catch {
-      showMsg('Không thể thay đổi trạng thái', true)
+      toast.error('Không thể thay đổi trạng thái')
     }
   }
 
@@ -209,9 +221,11 @@ export function UsersPage() {
     try {
       await usersApi.resetPassword(userId, newPassword)
       setResetPwUser(null)
-      showMsg('Đã đặt lại mật khẩu thành công')
-    } catch {
-      showMsg('Không thể đặt lại mật khẩu', true)
+      toast.success('Đã đặt lại mật khẩu thành công')
+    } catch (err: any) {
+      const data = err?.response?.data as { message?: string; errors?: string[] } | undefined
+      const detail = data?.errors?.length ? data.errors.join(', ') : data?.message
+      toast.error(detail || 'Không thể đặt lại mật khẩu')
     } finally {
       setSubmitting(false)
     }
@@ -221,36 +235,31 @@ export function UsersPage() {
 
   return (
     <div>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Quản lý người dùng</h1>
-        <div className="flex gap-2 flex-wrap">
-          <Button variant="outline" size="sm" onClick={() => dispatch(fetchUsers(filter))}>
-            <RefreshCw className="h-4 w-4 mr-1" />
-            Làm mới
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setImportOpen(true)}
-            className="text-green-700 border-green-200 hover:bg-green-50"
-          >
-            <FileSpreadsheet className="h-4 w-4 mr-1" />
-            Nhập từ Excel
-          </Button>
-        </div>
-      </div>
-
-      {/* Toast messages */}
-      {successMsg && (
-        <div className="mb-4 flex items-center gap-2 bg-green-50 border border-green-200 text-green-700 rounded-xl px-4 py-2.5 text-sm">
-          ✓ {successMsg}
-        </div>
-      )}
-      {errorMsg && (
-        <div className="mb-4 flex items-center gap-2 bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-2.5 text-sm">
-          ⚠ {errorMsg}
-        </div>
-      )}
+      <PageHeader
+        title="Quản lý người dùng"
+        className="mb-6"
+        actions={
+          <>
+            <Button variant="outline" size="sm" onClick={() => dispatch(fetchUsers(filter))}>
+              <RefreshCw className="h-4 w-4 mr-1" />
+              Làm mới
+            </Button>
+            {/* Nhập từ Excel gọi UserController.ImportUsers, hiện chỉ AdminOnly ở backend -
+                Quản lý khoa bấm vào sẽ luôn nhận lỗi 403, nên ẩn hẳn thay vì để nút chết. */}
+            {!isDeptManager && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setImportOpen(true)}
+                className="text-success border-success/30 hover:bg-success/10"
+              >
+                <FileSpreadsheet className="h-4 w-4 mr-1" />
+                Nhập từ Excel
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <UserFilter
         filter={filter}
@@ -262,23 +271,25 @@ export function UsersPage() {
       <div className="flex items-center justify-between mb-4 min-h-[40px]">
         <div>
           {selectedIds.length > 0 && (
-            <div className="flex items-center gap-3 bg-red-50 border border-red-200 px-4 py-1.5 rounded-lg animate-in fade-in slide-in-from-left-4">
-              <span className="text-sm font-medium text-red-700">Đã chọn {selectedIds.length} dòng</span>
+            <div className="flex items-center gap-3 bg-destructive/10 border border-destructive/30 px-4 py-1.5 rounded-lg animate-in fade-in slide-in-from-left-4">
+              <span className="text-sm font-medium text-destructive">Đã chọn {selectedIds.length} dòng</span>
               <Button variant="destructive" size="sm" onClick={handleBulkDelete} disabled={submitting} className="h-7 text-xs">
                 Xóa hàng loạt
               </Button>
             </div>
           )}
         </div>
-        <label className="flex items-center gap-2 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={!!filter.includeDeleted}
-            onChange={(e) => dispatch(setFilter({ includeDeleted: e.target.checked, pageNumber: 1 }))}
-            className="w-4 h-4 text-primary border-gray-300 rounded focus:ring-primary"
-          />
-          <span className="text-sm font-medium text-gray-700">Hiển thị tài khoản đã xóa (Thùng rác)</span>
-        </label>
+        {/* Thùng rác chỉ có ý nghĩa khi có thể khôi phục/xóa vĩnh viễn - cả hai đều AdminOnly
+            ở backend, nên ẩn luôn mục này với Quản lý khoa thay vì cho vào xem rồi bấm gì cũng lỗi. */}
+        {!isDeptManager && (
+          <label className="flex items-center gap-2 cursor-pointer">
+            <Checkbox
+              checked={!!filter.includeDeleted}
+              onCheckedChange={(checked) => dispatch(setFilter({ includeDeleted: checked === true, pageNumber: 1 }))}
+            />
+            <span className="text-sm font-medium text-foreground/80">Hiển thị tài khoản đã xóa (Thùng rác)</span>
+          </label>
+        )}
       </div>
 
       <UserTable
@@ -287,9 +298,12 @@ export function UsersPage() {
         onEdit={handleEdit}
         onToggleStatus={handleToggleStatus}
         onResetPassword={(user) => setResetPwUser(user)}
-        onDelete={handleDelete}
-        onRestore={handleRestore}
-        onHardDelete={handleHardDelete}
+        // DeleteUser/RestoreUser/HardDeleteUser đều AdminOnly ở backend - Quản lý khoa chỉ có
+        // ManagementOnly (Create/Update/ToggleStatus/ResetPassword/bulk-delete mềm), nên không
+        // truyền 3 handler này xuống bảng để UserTable tự ẩn nút tương ứng (đã là prop optional).
+        onDelete={isDeptManager ? undefined : handleDelete}
+        onRestore={isDeptManager ? undefined : handleRestore}
+        onHardDelete={isDeptManager ? undefined : handleHardDelete}
         selectedIds={selectedIds}
         onSelectId={handleSelectId}
         onSelectAll={handleSelectAll}
@@ -298,17 +312,21 @@ export function UsersPage() {
       {/* Pagination */}
       <div className="flex items-center justify-between mt-4 flex-wrap gap-3">
         <div className="flex items-center gap-2">
-          <span className="text-sm text-gray-500">Hiển thị</span>
-          <select
-            value={filter.pageSize}
-            onChange={(e) => dispatch(setFilter({ pageSize: Number(e.target.value), pageNumber: 1 }))}
-            className="text-sm border border-gray-200 rounded-lg px-2 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary/30 cursor-pointer"
+          <span className="text-sm text-muted-foreground">Hiển thị</span>
+          <Select
+            value={String(filter.pageSize)}
+            onValueChange={(v) => dispatch(setFilter({ pageSize: Number(v), pageNumber: 1 }))}
           >
-            {[10, 20, 50, 100].map((size) => (
-              <option key={size} value={size}>{size} dòng</option>
-            ))}
-          </select>
-          <span className="text-sm text-gray-500">
+            <SelectTrigger className="h-9 w-auto text-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {[10, 20, 50, 100].map((size) => (
+                <SelectItem key={size} value={String(size)}>{size} dòng</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <span className="text-sm text-muted-foreground">
             · Trang {currentPage} · {users.length} người dùng
           </span>
         </div>
@@ -359,7 +377,7 @@ export function UsersPage() {
         onClose={() => setImportOpen(false)}
         onSuccess={() => {
           dispatch(fetchUsers(filter))
-          showMsg('Nhập tài khoản thành công!')
+          toast.success('Nhập tài khoản thành công!')
         }}
       />
     </div>

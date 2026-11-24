@@ -1,36 +1,32 @@
 import { NavLink, useNavigate } from 'react-router-dom'
-import {
-  LayoutDashboard, Users, FileQuestion, CalendarDays,
-  Award, BarChart3, ScrollText, Bell, ChevronLeft, LogOut, Building2, Trophy, Layers, UserPlus
-} from 'lucide-react'
+import { ChevronLeft, LogOut, Building2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { logout } from '@/features/auth/slice'
+import type { NavItem } from './nav-config'
 
 interface SidebarProps {
+  items: NavItem[]
   collapsed: boolean
   onToggle: () => void
   mobileOpen?: boolean
   onMobileClose?: () => void
+  /** Dòng phụ dưới tên bệnh viện, vd "Kiểm tra nội bộ" / "Quản lý Khoa". */
+  subtitle?: string
+  /** Khối "Khoa: X" hiển thị riêng cho DeptManager - bỏ trống thì không hiện. */
+  departmentLabel?: string
 }
 
-const menuItems = [
-  { path: '/admin/dashboard', label: 'Tổng quan', icon: LayoutDashboard },
-  { path: '/admin/users', label: 'Người dùng', icon: Users },
-  { path: '/admin/departments', label: 'Khoa/Phòng ban', icon: Building2 },
-  { path: '/admin/questions', label: 'Ngân hàng câu hỏi', icon: FileQuestion },
-  { path: '/admin/question-types', label: 'Loại câu hỏi', icon: Layers },
-  { path: '/admin/ky-thi', label: 'Kỳ thi', icon: CalendarDays },
-  { path: '/admin/results', label: 'Kết quả thi', icon: Trophy },
-  { path: '/admin/grading', label: 'Chấm điểm', icon: Award },
-  { path: '/admin/dang-ky-thi', label: 'Duyệt đăng ký', icon: UserPlus },
-  { path: '/admin/statistics', label: 'Thống kê', icon: BarChart3 },
-  { path: '/admin/audit-log', label: 'Audit Log', icon: ScrollText },
-  { path: '/admin/notifications', label: 'Thông báo', icon: Bell },
-]
-
-export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: SidebarProps) {
+export function Sidebar({
+  items,
+  collapsed,
+  onToggle,
+  mobileOpen,
+  onMobileClose,
+  subtitle = 'Kiểm tra nội bộ',
+  departmentLabel,
+}: SidebarProps) {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   const { user } = useAppSelector((state) => state.auth)
@@ -61,7 +57,7 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: Side
             />
             <div className="min-w-0">
               <span className="text-xs font-bold text-white block leading-tight truncate">BỆNH VIỆN NHI ĐỒNG 2</span>
-              <span className="text-[10px] text-white/75 leading-tight">Kiểm tra nội bộ</span>
+              <span className="text-[10px] text-white/75 leading-tight">{subtitle}</span>
             </div>
           </div>
         )}
@@ -77,9 +73,19 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: Side
         </Button>
       </div>
 
+      {/* Khoa info (chỉ DeptManager truyền departmentLabel) */}
+      {!collapsed && departmentLabel && (
+        <div className="px-4 py-3 border-b border-white/10 bg-white/5">
+          <div className="flex items-center gap-2">
+            <Building2 className="h-4 w-4 text-white/90 shrink-0" />
+            <span className="text-sm text-white font-medium truncate">{departmentLabel}</span>
+          </div>
+        </div>
+      )}
+
       {/* Navigation */}
       <nav className="flex flex-col gap-0.5 p-2 overflow-y-auto flex-1">
-        {menuItems.map((item) => (
+        {items.map((item) => (
           <NavLink
             key={item.path}
             to={item.path}

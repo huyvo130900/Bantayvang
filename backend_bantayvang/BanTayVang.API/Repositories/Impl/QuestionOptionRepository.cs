@@ -53,6 +53,17 @@ namespace BanTayVang.API.Repositories.Impl
             return entity;
         }
 
+        /// <summary>Chèn cả lô đáp án trong 1 lần SaveChanges thay vì 1 lần ghi/đáp án.</summary>
+        public async Task<IReadOnlyList<QuestionOption>> AddRangeAsync(IEnumerable<QuestionOption> entities)
+        {
+            var list = entities as IList<QuestionOption> ?? entities.ToList();
+            if (list.Count == 0) return Array.Empty<QuestionOption>();
+
+            _context.QuestionOptions.AddRange(list);
+            await _context.SaveChangesAsync();
+            return list.ToList();
+        }
+
         public async Task<QuestionOption> UpdateAsync(QuestionOption entity)
         {
             _context.QuestionOptions.Update(entity);

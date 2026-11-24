@@ -2,16 +2,18 @@ import { Outlet, useNavigate, NavLink } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { logout } from '@/features/auth/slice'
 import { Button } from '@/components/ui/button'
+import { ThemeToggle } from '@/components/theme/theme-toggle'
 import { LogOut, Home, ClipboardList, Bell, X, CheckCheck, KeyRound } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { notificationsApi, type NotificationDto } from '@/features/notifications/api'
+import { useUnreadNotificationCount } from '@/features/notifications/use-unread-count'
 import { formatDate } from '@/lib/utils'
 
 const TYPE_STYLE: Record<string, string> = {
-  Info: 'bg-blue-100 text-blue-700',
-  Warning: 'bg-yellow-100 text-yellow-700',
-  Success: 'bg-green-100 text-green-700',
-  Error: 'bg-red-100 text-red-700',
+  Info: 'bg-info/10 text-info',
+  Warning: 'bg-warning/15 text-warning-text',
+  Success: 'bg-success/10 text-success',
+  Error: 'bg-destructive/10 text-destructive',
 }
 const TYPE_LABEL: Record<string, string> = {
   Info: 'Thông tin',
@@ -23,19 +25,10 @@ const TYPE_LABEL: Record<string, string> = {
 function StudentNotificationBell() {
   const [open, setOpen] = useState(false)
   const [notifications, setNotifications] = useState<NotificationDto[]>([])
-  const [unreadCount, setUnreadCount] = useState(0)
+  // Số chưa đọc + poll 60s + lắng nghe event realtime: dùng hook chung với header.tsx
+  const { unreadCount, setUnreadCount } = useUnreadNotificationCount()
   const [loading, setLoading] = useState(false)
   const panelRef = useRef<HTMLDivElement>(null)
-
-  // Load unread count periodically
-  async function loadUnreadCount() {
-    try {
-      const res = await notificationsApi.getUnreadCount()
-      if (res.data.success && res.data.data != null) {
-        setUnreadCount(res.data.data)
-      }
-    } catch { /* silent */ }
-  }
 
   // Load full notification list
   async function loadNotifications() {
@@ -49,12 +42,6 @@ function StudentNotificationBell() {
     } catch { /* silent */ }
     finally { setLoading(false) }
   }
-
-  useEffect(() => {
-    loadUnreadCount()
-    const interval = setInterval(loadUnreadCount, 60_000)
-    return () => clearInterval(interval)
-  }, [])
 
   // Open panel → load full list
   useEffect(() => {
@@ -104,10 +91,10 @@ function StudentNotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute -right-12 sm:right-0 top-11 w-[320px] max-w-[calc(100vw-2rem)] bg-white border border-gray-200 rounded-xl shadow-xl z-50 flex flex-col max-h-[480px]">
+        <div className="absolute -right-12 sm:right-0 top-11 w-[320px] max-w-[calc(100vw-2rem)] bg-popover border border-border rounded-xl shadow-xl z-50 flex flex-col max-h-[480px]">
           {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 border-b">
-            <span className="font-semibold text-gray-900 text-sm">Thông báo</span>
+          <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+            <span className="font-semibold text-popover-foreground text-sm">Thông báo</span>
             <div className="flex items-center gap-1">
               {unreadCount > 0 && (
                 <button
@@ -121,7 +108,7 @@ function StudentNotificationBell() {
               )}
               <button
                 onClick={() => setOpen(false)}
-                className="text-gray-400 hover:text-gray-600 p-1 rounded"
+                className="text-muted-foreground hover:text-foreground p-1 rounded"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -133,27 +120,27 @@ function StudentNotificationBell() {
             {loading ? (
               <div className="space-y-2 p-3">
                 {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-14 bg-gray-100 rounded-lg animate-pulse" />
+                  <div key={i} className="h-14 bg-muted rounded-lg animate-pulse" />
                 ))}
               </div>
             ) : notifications.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-10 text-gray-400">
+              <div className="flex flex-col items-center justify-center py-10 text-muted-foreground">
                 <Bell className="h-8 w-8 mb-2 opacity-30" />
                 <p className="text-sm">Không có thông báo nào</p>
               </div>
             ) : (
-              <ul className="divide-y divide-gray-100">
+              <ul className="divide-y divide-border">
                 {notifications.map((n) => (
                   <li
                     key={n.id}
                     className={`flex items-start gap-3 px-4 py-3 transition-colors ${
-                      n.isRead ? 'bg-white' : 'bg-blue-50'
+                      n.isRead ? 'bg-popover' : 'bg-info/5'
                     }`}
                   >
-                    <div className={`shrink-0 h-2 w-2 rounded-full mt-1.5 ${n.isRead ? 'bg-gray-200' : 'bg-blue-500'}`} />
+                    <div className={`shrink-0 h-2 w-2 rounded-full mt-1.5 ${n.isRead ? 'bg-muted' : 'bg-info'}`} />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <p className={`text-sm font-semibold truncate ${n.isRead ? 'text-gray-600' : 'text-gray-900'}`}>
+                        <p className={`text-sm font-semibold truncate ${n.isRead ? 'text-muted-foreground' : 'text-popover-foreground'}`}>
                           {n.title}
                         </p>
                         {n.type && TYPE_LABEL[n.type] && (
@@ -162,13 +149,13 @@ function StudentNotificationBell() {
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-gray-500 mt-0.5 whitespace-pre-wrap line-clamp-2">{n.message}</p>
-                      <p className="text-[10px] text-gray-400 mt-1">{formatDate(n.createdAt)}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5 whitespace-pre-wrap line-clamp-2">{n.message}</p>
+                      <p className="text-[10px] text-muted-foreground/70 mt-1">{formatDate(n.createdAt)}</p>
                     </div>
                     {!n.isRead && (
                       <button
                         onClick={() => handleMarkRead(n.id)}
-                        className="shrink-0 text-blue-400 hover:text-blue-600 p-1 rounded"
+                        className="shrink-0 text-info hover:text-info/70 p-1 rounded"
                         title="Đánh dấu đã đọc"
                       >
                         <CheckCheck className="h-3.5 w-3.5" />
@@ -196,7 +183,7 @@ export function StudentLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col pb-16 md:pb-0">
+    <div className="min-h-screen bg-background flex flex-col pb-16 md:pb-0">
       <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-primary/20 bg-primary px-4 sm:px-6 shadow-md text-white">
         <div className="flex items-center gap-3">
           <img
@@ -243,6 +230,8 @@ export function StudentLayout() {
           </nav>
         </div>
         <div className="flex items-center gap-2 sm:gap-3">
+          <ThemeToggle className="text-white/85 hover:bg-white/15 hover:text-white" />
+
           {/* Notification Bell */}
           <StudentNotificationBell />
 
@@ -263,12 +252,12 @@ export function StudentLayout() {
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-20 flex h-16 items-center justify-around border-t border-gray-200 bg-white shadow-lg pb-safe">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-20 flex h-16 items-center justify-around border-t border-border bg-card shadow-lg pb-safe">
         <NavLink
           to="/dashboard"
           className={({ isActive }) =>
             `flex flex-col items-center justify-center gap-1 text-[11px] w-20 py-1 transition-colors ${
-              isActive ? 'text-primary font-semibold' : 'text-gray-500 hover:text-gray-900'
+              isActive ? 'text-primary font-semibold' : 'text-muted-foreground hover:text-foreground'
             }`
           }
         >
@@ -279,7 +268,7 @@ export function StudentLayout() {
           to="/exam-waiting"
           className={({ isActive }) =>
             `flex flex-col items-center justify-center gap-1 text-[11px] w-20 py-1 transition-colors ${
-              isActive ? 'text-primary font-semibold' : 'text-gray-500 hover:text-gray-900'
+              isActive ? 'text-primary font-semibold' : 'text-muted-foreground hover:text-foreground'
             }`
           }
         >
@@ -290,7 +279,7 @@ export function StudentLayout() {
           to="/doi-mat-khau"
           className={({ isActive }) =>
             `flex flex-col items-center justify-center gap-1 text-[11px] w-20 py-1 transition-colors ${
-              isActive ? 'text-primary font-semibold' : 'text-gray-500 hover:text-gray-900'
+              isActive ? 'text-primary font-semibold' : 'text-muted-foreground hover:text-foreground'
             }`
           }
         >

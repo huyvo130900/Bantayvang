@@ -28,6 +28,13 @@ namespace BanTayVang.API.Services.Impl.Import
             int rowNumber = 1;
             var seenContents = new HashSet<string>();
 
+            // PERF: nạp bảng tra nội dung đã có trong CSDL MỘT LẦN, thay vì gọi FindDuplicateAsync
+            // cho từng dòng (500 dòng = 500 truy vấn quét bảng, vì điều kiện cũ bọc hàm quanh cột
+            // Content nên không dùng được index).
+            var existingByContent = department != "Không thuộc ngân hàng"
+                ? await _questionRepository.GetContentIndexAsync(department)
+                : new Dictionary<string, int>();
+
             foreach (var row in rows)
             {
                 rowNumber++;
@@ -96,14 +103,10 @@ namespace BanTayVang.API.Services.Impl.Import
                     }
 
                     // Kiểm tra trùng lặp với CSDL (chỉ kiểm tra nếu không phải "Không thuộc ngân hàng")
-                    if (department != "Không thuộc ngân hàng")
+                    if (existingByContent.TryGetValue(standardizedContent, out var existingQuestionId))
                     {
-                        var existingQuestion = await _questionRepository.FindDuplicateAsync(standardizedContent, department);
-                        if (existingQuestion != null)
-                        {
-                            errors.Add($"Dòng {rowNumber}: Câu hỏi đã tồn tại trong CSDL (Id: {existingQuestion.Id}) — \"{content}\"");
-                            continue;
-                        }
+                        errors.Add($"Dòng {rowNumber}: Câu hỏi đã tồn tại trong CSDL (Id: {existingQuestionId}) — \"{content}\"");
+                        continue;
                     }
 
                     // 7. Tạo thực thể câu hỏi

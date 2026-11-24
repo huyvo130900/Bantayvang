@@ -3,6 +3,7 @@ import { gradingApi } from '../api'
 import type { ExamResultDetailDto } from '../types'
 import { Button } from '@/components/ui/button'
 import { X, CheckCircle2, XCircle, AlertTriangle, Loader2, ListFilter, RotateCcw } from 'lucide-react'
+import { Dialog, DialogContent, DialogClose, DialogTitle } from '@/components/ui/dialog'
 
 type QuestionFilter = 'all' | 'tracnghiem' | 'tuLuan'
 
@@ -65,13 +66,15 @@ export function ResultDetailDialog({ open, examSubmissionId, onClose, isAdmin = 
   ) ?? false
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[85vh] overflow-y-auto">
-        <div className="flex items-center justify-between p-4 border-b sticky top-0 bg-white z-10">
-          <h2 className="text-lg font-semibold">Chi tiết bài thi</h2>
-          <Button variant="ghost" size="icon" onClick={onClose}>
-            <X className="h-4 w-4" />
-          </Button>
+    <Dialog open={open} onOpenChange={(o) => { if (!o && gradingId === null) onClose() }}>
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto p-0 gap-0" hideClose>
+        <div className="flex items-center justify-between p-4 border-b sticky top-0 bg-card z-10">
+          <DialogTitle className="text-lg font-semibold">Chi tiết bài thi</DialogTitle>
+          <DialogClose asChild>
+            <Button variant="ghost" size="icon">
+              <X className="h-4 w-4" />
+            </Button>
+          </DialogClose>
         </div>
 
         {loading ? (
@@ -406,7 +409,7 @@ export function ResultDetailDialog({ open, examSubmissionId, onClose, isAdmin = 
         ) : (
           <div className="p-8 text-center text-gray-500">Không có dữ liệu</div>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

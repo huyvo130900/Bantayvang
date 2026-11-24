@@ -72,7 +72,20 @@ namespace BanTayVang.API.Controllers
                         return Forbid();
                     }
 
-                    if (!result.Data.IsResultPublished)
+                    // BUG FIX: kỳ thi luyện tập (IsPracticeMode) tồn tại để thí sinh tự học lại
+                    // câu sai ngay sau khi làm - nhưng trước đây vẫn bị chặn bởi cổng "công bố
+                    // điểm" giống hệt thi chính thức, nghĩa là điểm/đáp án đúng không bao giờ
+                    // hiện cho tới khi quản lý khoa bấm công bố, làm mất hẳn mục đích tự học.
+                    var isPracticeExam = await _db.ExamSubmissions
+                        .Where(s => s.Id == examSubmissionId)
+                        .Select(s => s.ExamCampaign != null && s.ExamCampaign.IsPracticeMode)
+                        .FirstOrDefaultAsync();
+
+                    if (isPracticeExam)
+                    {
+                        result.Data.IsResultPublished = true;
+                    }
+                    else if (!result.Data.IsResultPublished)
                     {
                         result.Data.TotalScore = null;
                         result.Data.CorrectAnswers = null;

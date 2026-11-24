@@ -1,1 +1,5 @@
 node_modules/
+bin/
+obj/
+*.mp4
+/*.docx

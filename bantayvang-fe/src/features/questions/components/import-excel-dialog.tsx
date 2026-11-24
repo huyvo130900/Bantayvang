@@ -4,9 +4,11 @@ import { X, FileSpreadsheet, Building2, CheckCircle2, AlertTriangle, Download, E
 import { questionsApi } from '../api'
 import { departmentApi } from '@/features/departments/api'
 import type { DepartmentDto } from '@/features/departments/types'
+import { toast } from '@/lib/toast'
 import type { QuestionDto } from '../types'
-import { useAppSelector } from '@/app/hooks'
-import { ROLES } from '@/lib/constants'
+import { useAppSelector, useIsDeptManager } from '@/app/hooks'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Dialog, DialogContent, DialogClose, DialogTitle } from '@/components/ui/dialog'
 
 interface ImportExcelDialogProps {
   open: boolean
@@ -44,7 +46,7 @@ function PreviewStep({
 
   return (
     <>
-      <div className="p-6 space-y-4 max-h-[65vh] overflow-y-auto">
+      <div className="p-6 space-y-4 flex-1 min-h-0 overflow-y-auto">
         <div className="flex items-center gap-2 text-sm text-gray-600 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2.5">
           <Eye className="h-4 w-4 text-blue-500 shrink-0" />
           <span>Xem trước <strong>{items.length}</strong> câu hỏi. Bạn có thể thêm Đáp án mẫu cho từng câu (tùy chọn, để trống cũng được).</span>
@@ -78,7 +80,7 @@ function PreviewStep({
         </div>
       </div>
 
-      <div className="flex justify-between gap-2 p-4 border-t border-gray-100 bg-gray-50/50">
+      <div className="flex justify-between gap-2 p-4 border-t border-gray-100 bg-gray-50/50 shrink-0">
         <Button variant="outline" onClick={onBack} disabled={isImporting} className="rounded-lg text-xs">
           <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Quay lại
         </Button>
@@ -111,9 +113,7 @@ export function ImportExcelDialog({ open, onClose, onSuccess }: ImportExcelDialo
   const currentUser = useAppSelector((state) => state.auth.user)
   const questionTypes = useAppSelector((state) => state.questions.questionTypes)
   
-  const isDeptManager =
-    currentUser?.role === ROLES.DEPT_MANAGER ||
-    currentUser?.roleName === 'DeptManager'
+  const isDeptManager = useIsDeptManager()
   const myKhoa = currentUser?.deptManagerDeptName || currentUser?.department || null
 
   const tracNghiemType = questionTypes.find(
@@ -249,32 +249,40 @@ export function ImportExcelDialog({ open, onClose, onSuccess }: ImportExcelDialo
       link.download = `template_import_${loaiName}.xlsx`
       link.click()
       window.URL.revokeObjectURL(url)
-    } catch { alert('Không thể tải template') }
+    } catch { toast.error('Không thể tải template') }
   }
 
   const isFormValid = selectedKhoa !== '' && selectedLoai !== ''
   const isTuLuan = selectedLoai === tuLuanId
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm transition-all duration-300">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-gray-100 overflow-hidden transform scale-100 transition-all duration-300">
-        
+    <Dialog open={open} onOpenChange={(o) => { if (!o && !isUploading && !isImporting) onClose() }}>
+      {/* BUG FIX: the base DialogContent already caps height at max-h-[90vh] overflow-y-auto,
+          but this dialog overrides overflow to `hidden` (to stop a double scrollbar) while
+          keeping a fixed max-h-[Xvh] on just the middle content - on short viewports, header +
+          that fixed vh + footer together can exceed 90vh, and with overflow-hidden the footer
+          (holding the actual "Bắt đầu import"/"Xác nhận Import" button) gets silently clipped
+          off with no way to scroll to it. flex column + flex-1 on the middle section keeps
+          header/footer always visible and only the middle area scrolls, regardless of viewport height. */}
+      <DialogContent className="max-w-lg max-h-[90vh] p-0 gap-0 overflow-hidden flex flex-col" hideClose>
         {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-gray-100 bg-gradient-to-r from-blue-50/50 to-indigo-50/50">
+        <div className="flex items-center justify-between p-5 border-b border-border bg-info/5 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-blue-600 text-white rounded-lg">
+            <div className="p-2 bg-info text-info-foreground rounded-lg">
               <FileSpreadsheet className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-gray-800">Nhập câu hỏi từ file Excel</h2>
-              <p className="text-xs text-gray-500">
+              <DialogTitle className="text-lg font-bold text-foreground">Nhập câu hỏi từ file Excel</DialogTitle>
+              <p className="text-xs text-muted-foreground">
                 {previewQuestions ? 'Bước 2: Xem trước & thêm Đáp án mẫu' : 'Nhập hàng loạt câu hỏi một cách nhanh chóng'}
               </p>
             </div>
           </div>
-          <Button variant="ghost" size="icon" onClick={onClose} className="rounded-full hover:bg-white transition-colors">
-            <X className="h-5 w-5 text-gray-500" />
-          </Button>
+          <DialogClose asChild>
+            <Button variant="ghost" size="icon" className="rounded-full">
+              <X className="h-5 w-5" />
+            </Button>
+          </DialogClose>
         </div>
 
         {/* STEP 2: Preview */}
@@ -288,7 +296,7 @@ export function ImportExcelDialog({ open, onClose, onSuccess }: ImportExcelDialo
         ) : (
           <>
             {/* STEP 1: Cấu hình + Upload */}
-            <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
+            <div className="p-6 space-y-6 flex-1 min-h-0 overflow-y-auto">
               
               {/* Bước 1: Chọn Khoa */}
               <div className="space-y-2.5 bg-gray-50/50 p-4 rounded-xl border border-gray-100">
@@ -302,19 +310,23 @@ export function ImportExcelDialog({ open, onClose, onSuccess }: ImportExcelDialo
                   </div>
                 ) : (
                   <div className="relative">
-                    <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                    <select
-                      className="w-full pl-9 pr-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all appearance-none"
-                      value={selectedKhoa}
-                      onChange={(e) => { setSelectedKhoa(e.target.value); setFile(null); setResult(null) }}
+                    <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground z-10 pointer-events-none" />
+                    <Select
+                      value={selectedKhoa || '__none__'}
+                      onValueChange={(v) => { setSelectedKhoa(v === '__none__' ? '' : v); setFile(null); setResult(null) }}
                     >
-                      <option value="">-- Chọn Khoa / Phòng --</option>
-                      {departments.map((dept) => (
-                        <option key={dept.id} value={dept.departmentName}>
-                          {dept.departmentName} ({dept.deptCode})
-                        </option>
-                      ))}
-                    </select>
+                      <SelectTrigger className="w-full pl-9">
+                        <SelectValue placeholder="-- Chọn Khoa / Phòng --" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__">-- Chọn Khoa / Phòng --</SelectItem>
+                        {departments.map((dept) => (
+                          <SelectItem key={dept.id} value={dept.departmentName}>
+                            {dept.departmentName} ({dept.deptCode})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 )}
               </div>
@@ -457,7 +469,7 @@ export function ImportExcelDialog({ open, onClose, onSuccess }: ImportExcelDialo
             </div>
 
             {/* Footer */}
-            <div className="flex justify-end gap-2.5 p-4 border-t border-gray-100 bg-gray-50/50">
+            <div className="flex justify-end gap-2.5 p-4 border-t border-gray-100 bg-gray-50/50 shrink-0">
               <Button variant="outline" onClick={onClose} disabled={isUploading} className="rounded-lg text-sm bg-white hover:bg-gray-50 border-gray-200">
                 Hủy bỏ
               </Button>
@@ -482,7 +494,7 @@ export function ImportExcelDialog({ open, onClose, onSuccess }: ImportExcelDialo
             </div>
           </>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

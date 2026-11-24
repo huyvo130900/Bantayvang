@@ -6,6 +6,7 @@ import { examsApi } from '../api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { X, Search, Check } from 'lucide-react'
+import { Dialog, DialogContent, DialogClose, DialogTitle } from '@/components/ui/dialog'
 
 interface AssignUsersDialogProps {
   open: boolean
@@ -135,16 +136,18 @@ export function AssignUsersDialog({ open, exam, onClose, onSubmit, isLoading }: 
   if (!open || !exam) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-lg max-h-[80vh] overflow-y-auto">
-        <div className="flex items-center justify-between p-4 border-b sticky top-0 bg-white z-10">
+    <Dialog open={open} onOpenChange={(o) => { if (!o && !isLoading && !removing) onClose() }}>
+      <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto p-0 gap-0" hideClose>
+        <div className="flex items-center justify-between p-4 border-b sticky top-0 bg-card z-10">
           <div>
-            <h2 className="text-lg font-semibold">Phân công thí sinh</h2>
-            <p className="text-sm text-gray-500">{exam.examPaperName}</p>
+            <DialogTitle className="text-lg font-semibold">Phân công thí sinh</DialogTitle>
+            <p className="text-sm text-muted-foreground">{exam.examPaperName}</p>
           </div>
-          <Button variant="ghost" size="icon" onClick={onClose}>
-            <X className="h-4 w-4" />
-          </Button>
+          <DialogClose asChild>
+            <Button variant="ghost" size="icon">
+              <X className="h-4 w-4" />
+            </Button>
+          </DialogClose>
         </div>
 
         <div className="p-4 space-y-3">
@@ -221,7 +224,7 @@ export function AssignUsersDialog({ open, exam, onClose, onSubmit, isLoading }: 
           )}
 
           <div className="flex justify-end gap-2 pt-2 border-t">
-            <Button variant="outline" onClick={onClose}>Hủy</Button>
+            <Button variant="outline" onClick={onClose} disabled={isLoading || removing}>Hủy</Button>
             <Button
               onClick={handleSubmit}
               disabled={(toAdd.length === 0 && toRemove.length === 0) || isLoading || removing}
@@ -238,7 +241,7 @@ export function AssignUsersDialog({ open, exam, onClose, onSubmit, isLoading }: 
             </Button>
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

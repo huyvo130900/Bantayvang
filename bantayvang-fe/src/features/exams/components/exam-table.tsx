@@ -1,7 +1,19 @@
 import { Button } from '@/components/ui/button'
-import { Pencil, Trash2, ToggleLeft, ToggleRight, BarChart2, Eye, EyeOff, ScanSearch, Building2 } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
+import { EmptyState } from '@/components/ui/empty-state'
+import {
+  TableContainer,
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@/components/ui/table'
+import { Pencil, Trash2, ToggleLeft, ToggleRight, BarChart2, Eye, EyeOff, ScanSearch, Building2, ClipboardList, Users } from 'lucide-react'
 import type { ExamPaperDto } from '../types'
-import { formatDate } from '@/lib/utils'
+import { formatDate, cn } from '@/lib/utils'
 
 interface ExamTableProps {
   exams: ExamPaperDto[]
@@ -20,6 +32,7 @@ export function ExamTable({
   exams,
   isLoading,
   showKhoa = false,
+  onViewAssignments,
   onEdit,
   onDelete,
   onToggleStatus,
@@ -29,9 +42,9 @@ export function ExamTable({
 }: ExamTableProps) {
   if (isLoading) {
     return (
-      <div className="rounded-lg border overflow-hidden">
+      <div className="rounded-xl border border-border overflow-hidden p-2 space-y-2">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="h-14 bg-gray-50 animate-pulse border-b" />
+          <Skeleton key={i} className="h-12 w-full" />
         ))}
       </div>
     )
@@ -39,71 +52,72 @@ export function ExamTable({
 
   if (exams.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 text-gray-400 border rounded-lg">
-        <span className="text-4xl mb-3">📋</span>
-        <p className="font-medium">Chưa có đề thi nào</p>
-        <p className="text-sm mt-1">Nhấn "Tạo đề thi" để bắt đầu</p>
+      <div className="rounded-xl border border-border">
+        <EmptyState
+          icon={ClipboardList}
+          title="Chưa có đề thi nào"
+          description='Nhấn "Tạo đề thi" để bắt đầu'
+        />
       </div>
     )
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border shadow-sm">
-      <table className="w-full text-sm">
-        <thead className="bg-gray-50 border-b">
-          <tr>
-            <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">Mã đề</th>
-            <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">Tên đề thi</th>
+    <TableContainer>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Mã đề</TableHead>
+            <TableHead>Tên đề thi</TableHead>
             {showKhoa && (
-              <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">
+              <TableHead>
                 <span className="flex items-center gap-1"><Building2 className="h-3.5 w-3.5" />Khoa</span>
-              </th>
+              </TableHead>
             )}
-            <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">Thời gian</th>
-            <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">Bắt đầu</th>
-            <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">Câu</th>
-
-            <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">Trạng thái</th>
-            <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">Công bố điểm</th>
-            <th className="px-4 py-3 text-right font-medium text-gray-600 whitespace-nowrap">Thao tác</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
+            <TableHead>Thời gian</TableHead>
+            <TableHead>Bắt đầu</TableHead>
+            <TableHead className="text-center">Câu</TableHead>
+            <TableHead className="text-center">Trạng thái</TableHead>
+            <TableHead className="text-center">Công bố điểm</TableHead>
+            <TableHead className="text-right">Thao tác</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {exams.map((exam) => (
-            <tr key={exam.id} className="hover:bg-gray-50 transition-colors">
-              <td className="px-4 py-3 font-mono text-xs text-gray-600">{exam.examPaperCode}</td>
-              <td className="px-4 py-3 font-medium text-gray-900 max-w-[200px] truncate">{exam.examPaperName}</td>
+            <TableRow key={exam.id}>
+              <TableCell className="font-mono text-xs text-muted-foreground">{exam.examPaperCode}</TableCell>
+              <TableCell className="font-medium text-foreground max-w-[200px] truncate">{exam.examPaperName}</TableCell>
               {showKhoa && (
-                <td className="px-4 py-3">
+                <TableCell>
                   {exam.department ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
+                    <Badge variant="info" className="whitespace-nowrap">
                       <Building2 className="h-3 w-3" />
                       {exam.department}
-                    </span>
+                    </Badge>
                   ) : (
-                    <span className="text-gray-400 text-xs">—</span>
+                    <span className="text-muted-foreground text-xs">—</span>
                   )}
-                </td>
+                </TableCell>
               )}
-              <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{exam.durationMinutes} phút</td>
-              <td className="px-4 py-3 text-gray-500 whitespace-nowrap text-xs">
+              <TableCell className="text-muted-foreground whitespace-nowrap">{exam.durationMinutes} phút</TableCell>
+              <TableCell className="text-muted-foreground whitespace-nowrap text-xs">
                 {formatDate(exam.startTime)}
-              </td>
-              <td className="px-4 py-3 text-center text-gray-600">{exam.totalQuestions}</td>
-
-              <td className="px-4 py-3 text-center">
+              </TableCell>
+              <TableCell className="text-center text-muted-foreground">{exam.totalQuestions}</TableCell>
+              <TableCell className="text-center">
                 <StatusBadge status={exam.status} />
-              </td>
-              <td className="px-4 py-3 text-center">
+              </TableCell>
+              <TableCell className="text-center">
                 {onToggleCongBo ? (
                   <button
                     onClick={() => onToggleCongBo(exam)}
                     title={exam.isResultPublished ? 'Tắt công bố điểm' : 'Bật công bố điểm'}
-                    className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition-colors ${
+                    className={cn(
+                      'inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition-colors',
                       exam.isResultPublished
-                        ? 'bg-green-50 text-green-700 border-green-300 hover:bg-green-100'
-                        : 'bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100'
-                    }`}
+                        ? 'bg-success/10 text-success border-success/30 hover:bg-success/15'
+                        : 'bg-muted text-muted-foreground border-border hover:bg-muted/70'
+                    )}
                   >
                     {exam.isResultPublished
                       ? <><Eye className="h-3 w-3" /> Đã bật</>
@@ -111,12 +125,12 @@ export function ExamTable({
                     }
                   </button>
                 ) : (
-                  <span className={`text-xs ${exam.isResultPublished ? 'text-green-600' : 'text-gray-400'}`}>
+                  <span className={cn('text-xs', exam.isResultPublished ? 'text-success' : 'text-muted-foreground')}>
                     {exam.isResultPublished ? '✓ Đã bật' : '— Chưa bật'}
                   </span>
                 )}
-              </td>
-              <td className="px-4 py-3">
+              </TableCell>
+              <TableCell>
                 <div className="flex items-center justify-end gap-0.5">
                   {onPreview && (
                     <Button
@@ -124,7 +138,7 @@ export function ExamTable({
                       size="icon"
                       title="Xem trước đề thi"
                       onClick={() => onPreview(exam)}
-                      className="h-8 w-8 text-gray-500 hover:text-indigo-600"
+                      className="h-8 w-8 text-muted-foreground hover:text-info"
                     >
                       <ScanSearch className="h-4 w-4" />
                     </Button>
@@ -136,9 +150,20 @@ export function ExamTable({
                       size="icon"
                       title="Thống kê"
                       onClick={() => onViewStats(exam)}
-                      className="h-8 w-8 text-gray-500 hover:text-purple-600"
+                      className="h-8 w-8 text-muted-foreground hover:text-info"
                     >
                       <BarChart2 className="h-4 w-4" />
+                    </Button>
+                  )}
+                  {onViewAssignments && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      title="Phân công thí sinh"
+                      onClick={() => onViewAssignments(exam)}
+                      className="h-8 w-8 text-muted-foreground hover:text-primary"
+                    >
+                      <Users className="h-4 w-4" />
                     </Button>
                   )}
                   {onToggleStatus && (
@@ -147,7 +172,10 @@ export function ExamTable({
                       size="icon"
                       title={exam.status === 'Active' ? 'Đóng đề thi' : 'Mở đề thi'}
                       onClick={() => onToggleStatus(exam)}
-                      className={`h-8 w-8 ${exam.status === 'Active' ? 'text-green-600 hover:text-gray-500' : 'text-gray-400 hover:text-green-600'}`}
+                      className={cn(
+                        'h-8 w-8',
+                        exam.status === 'Active' ? 'text-success hover:text-muted-foreground' : 'text-muted-foreground hover:text-success'
+                      )}
                     >
                       {exam.status === 'Active' ? (
                         <ToggleRight className="h-4 w-4" />
@@ -162,7 +190,7 @@ export function ExamTable({
                       size="icon"
                       title="Chỉnh sửa"
                       onClick={() => onEdit(exam)}
-                      className="h-8 w-8 text-gray-500 hover:text-yellow-600"
+                      className="h-8 w-8 text-muted-foreground hover:text-warning"
                     >
                       <Pencil className="h-4 w-4" />
                     </Button>
@@ -173,32 +201,28 @@ export function ExamTable({
                       size="icon"
                       title="Xóa"
                       onClick={() => onDelete(exam)}
-                      className="h-8 w-8 text-gray-500 hover:text-red-600"
+                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   )}
                 </div>
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </TableBody>
+      </Table>
+    </TableContainer>
   )
 }
 
 export function StatusBadge({ status }: { status: string | null }) {
-  const map: Record<string, { cls: string; label: string }> = {
-    Active: { cls: 'bg-green-100 text-green-700', label: 'Đang mở' },
-    Draft: { cls: 'bg-yellow-100 text-yellow-700', label: 'Nháp' },
-    Inactive: { cls: 'bg-gray-100 text-gray-500', label: 'Đã đóng' },
-    Completed: { cls: 'bg-blue-100 text-blue-700', label: 'Hoàn thành' },
+  const map: Record<string, { variant: 'success' | 'warning' | 'neutral' | 'info'; label: string }> = {
+    Active: { variant: 'success', label: 'Đang mở' },
+    Draft: { variant: 'warning', label: 'Nháp' },
+    Inactive: { variant: 'neutral', label: 'Đã tắt' },
+    Completed: { variant: 'info', label: 'Hoàn thành' },
   }
-  const { cls, label } = map[status || ''] || { cls: 'bg-gray-100 text-gray-500', label: status || '—' }
-  return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${cls}`}>
-      {label}
-    </span>
-  )
+  const { variant, label } = map[status || ''] || { variant: 'neutral' as const, label: status || '—' }
+  return <Badge variant={variant}>{label}</Badge>
 }

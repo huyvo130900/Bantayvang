@@ -178,6 +178,11 @@ namespace BanTayVang.API.Services.Impl.Import
             // so importing a Word file could silently create duplicate questions. Mirror the same
             // in-file + DB duplicate check the Excel strategies already use.
             var seenContents = new HashSet<string>();
+            // PERF: nạp bảng tra nội dung đã có trong CSDL một lần (trước đây mỗi câu trong file
+            // Word gọi FindDuplicateAsync riêng - xem GetContentIndexAsync).
+            var existingByContent = department != "Không thuộc ngân hàng"
+                ? await _questionRepository.GetContentIndexAsync(department)
+                : new Dictionary<string, int>();
 
             async Task FinalizeCurrentQuestionAsync()
             {
@@ -196,14 +201,10 @@ namespace BanTayVang.API.Services.Impl.Import
                     errors.Add($"Câu {questionNumber}: Câu hỏi trùng lặp trong cùng file Word — \"{qContent}\" — bỏ qua.");
                     return;
                 }
-                if (department != "Không thuộc ngân hàng")
+                if (existingByContent.TryGetValue(standardizedContent, out var existingQuestionId))
                 {
-                    var existingQuestion = await _questionRepository.FindDuplicateAsync(standardizedContent, department);
-                    if (existingQuestion != null)
-                    {
-                        errors.Add($"Câu {questionNumber}: Câu hỏi đã tồn tại trong CSDL (Id: {existingQuestion.Id}) — \"{qContent}\"");
-                        return;
-                    }
+                    errors.Add($"Câu {questionNumber}: Câu hỏi đã tồn tại trong CSDL (Id: {existingQuestionId}) — \"{qContent}\"");
+                    return;
                 }
 
                 if (isEssayMode && currentOptions.Count > 0)

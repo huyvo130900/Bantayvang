@@ -945,23 +945,38 @@ namespace BanTayVang.API.Services.Impl
                     return new BaseResponseDto { Success = false, Message = "Lỗi thuật toán phân bổ câu hỏi" };
 
                 // 3. Fetch questions matching criteria
+                // PERF: trước đây Include cả QuestionOptions, tức nạp toàn bộ nội dung mọi đáp án
+                // của cả ngân hàng câu hỏi vào RAM (5.000 câu x 4 đáp án = 20.000 dòng) chỉ để
+                // dùng đúng một thứ: SỐ LƯỢNG đáp án (EssayQuestionHelper coi câu 0 đáp án là tự
+                // luận). Và sau khi chọn xong, đoạn tạo ExamPaperQuestion bên dưới chỉ cần q.Id.
+                // Nên chiếu thẳng xuống SQL những trường thật sự cần.
                 var query = _context.Questions
-                    .Include(c => c.QuestionCategory)
-                    .Include(q => q.QuestionOptions)
+                    .AsNoTracking()
                     .Where(q => q.IsDeleted != true);
 
                 if (targetDeptNames != null)
                     query = query.Where(q => q.Department != null && targetDeptNames.Contains(q.Department));
 
-                var allQuestionsRaw = await query.ToListAsync();
+                var allQuestionsRaw = await query
+                    .Select(q => new QuestionPoolItem
+                    {
+                        Id = q.Id,
+                        Content = q.Content,
+                        Difficulty = q.Difficulty,
+                        CategoryName = q.QuestionCategory != null ? q.QuestionCategory.CategoryName : null,
+                        OptionCount = q.QuestionOptions.Count
+                    })
+                    .ToListAsync();
+
                 var allQuestions = allQuestionsRaw
                     .GroupBy(q => q.Content?.Trim().ToLower() ?? "")
                     .Select(g => g.First())
                     .ToList();
 
-                // Hỗ trợ tất cả dạng tên loại câu hỏi Tự luận được lưu trong DB
-                bool IsEssay(Question q) => EssayQuestionHelper.IsEssay(q); // KHONG hardcode QuestionCategoryId == 3 nua - ID danh muc co the khac nhau giua cac moi truong/seed data
-                bool IsMC(Question q) => !IsEssay(q);
+                // Giữ nguyên quy tắc của EssayQuestionHelper.IsEssay: thuộc danh mục tự luận,
+                // HOẶC không có đáp án nào.
+                bool IsEssay(QuestionPoolItem q) => EssayQuestionHelper.IsEssayCategory(q.CategoryName) || q.OptionCount == 0;
+                bool IsMC(QuestionPoolItem q) => !IsEssay(q);
 
                 string NormalizeDifficulty(string? difficulty)
                 {
@@ -1014,7 +1029,6 @@ namespace BanTayVang.API.Services.Impl
                         };
 
                         _context.ExamPapers.Add(examPaper);
-                        await _context.SaveChangesAsync();
 
                         // BUG FIX: this used to re-shuffle and re-Take from the SAME full pool on
                         // every iteration, so exam papers could share most or all of their
@@ -1023,7 +1037,7 @@ namespace BanTayVang.API.Services.Impl
                         // own consecutive slice (Skip(i*count)) instead - every exam gets a
                         // disjoint set of questions, guaranteed by CheckExamsAvailabilityAsync
                         // having already confirmed the bank holds enough for NumberOfExams papers.
-                        var examQuestions = new List<Question>();
+                        var examQuestions = new List<QuestionPoolItem>();
                         examQuestions.AddRange(easyEssayPool.Skip(i * targetEE).Take(targetEE));
                         examQuestions.AddRange(medEssayPool.Skip(i * targetME).Take(targetME));
                         examQuestions.AddRange(hardEssayPool.Skip(i * targetHE).Take(targetHE));
@@ -1032,15 +1046,17 @@ namespace BanTayVang.API.Services.Impl
                         examQuestions.AddRange(medMCPool.Skip(i * targetMM).Take(targetMM));
                         examQuestions.AddRange(hardMCPool.Skip(i * targetHM).Take(targetHM));
 
-                        // Add to ExamPaperQuestion
+                        // Add to ExamPaperQuestion.
+                        // PERF: trước đây mỗi đề thi phải SaveChanges riêng ngay sau khi Add
+                        // ExamPaper chỉ để lấy examPaper.Id rồi mới gán được cho câu hỏi - tạo 30
+                        // đề = 30 lần ghi. Gắn qua navigation để EF tự điền khoá ngoại, và chỉ
+                        // SaveChanges MỘT lần ở cuối (vẫn trong cùng transaction như trước).
                         foreach (var q in examQuestions)
                         {
-                            var dc = new ExamPaperQuestion
+                            examPaper.ExamPaperQuestions.Add(new ExamPaperQuestion
                             {
-                                ExamPaperId = examPaper.Id,
                                 QuestionId = q.Id
-                            };
-                            _context.ExamPaperQuestions.Add(dc);
+                            });
                         }
                     }
 
@@ -1062,6 +1078,20 @@ namespace BanTayVang.API.Services.Impl
                 _logger.LogError(ex, "Error generating exams for ExamCampaign {ExamCampaignId}", examCampaignId);
                 return new BaseResponseDto { Success = false, Message = ex.Message };
             }
+        }
+
+        /// <summary>
+        /// Bản chiếu nhẹ của Question dùng riêng cho thuật toán sinh đề: chỉ những trường thật sự
+        /// cần (Id để gắn vào đề, Content để loại trùng, Difficulty + CategoryName + OptionCount
+        /// để phân loại dễ/TB/khó và tự luận/trắc nghiệm). Tránh nạp cả entity kèm mọi đáp án.
+        /// </summary>
+        private sealed class QuestionPoolItem
+        {
+            public int Id { get; init; }
+            public string? Content { get; init; }
+            public string? Difficulty { get; init; }
+            public string? CategoryName { get; init; }
+            public int OptionCount { get; init; }
         }
     }
 }

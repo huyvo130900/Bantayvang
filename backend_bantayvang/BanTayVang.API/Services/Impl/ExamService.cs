@@ -147,7 +147,10 @@ namespace BanTayVang.API.Services.Impl
                     .GroupBy(b => b.ExamPaperCode ?? b.ExamPaperId?.ToString())
                     .Select(g => g.First())
                     .Select(b => {
-                        var isPublished = b.IsIndividualResultPublished || (b.ExamPaper?.IsResultPublished ?? false);
+                        // BUG FIX: bài luyện tập (ExamCampaign.IsPracticeMode) cũng bị ẩn điểm/đáp
+                        // án ở danh sách này cho tới khi công bố, giống hệt thi chính thức - mất
+                        // hẳn mục đích tự học lại câu sai ngay sau khi luyện tập xong.
+                        var isPublished = b.IsIndividualResultPublished || (b.ExamPaper?.IsResultPublished ?? false) || (b.ExamCampaign?.IsPracticeMode ?? false);
                         return new ExamSubmissionDto
                         {
                             Id = b.Id,

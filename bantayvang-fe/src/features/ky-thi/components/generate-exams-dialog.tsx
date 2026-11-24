@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { X, Sparkles, AlertTriangle, CheckCircle, HelpCircle, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Dialog, DialogContent, DialogClose, DialogTitle } from '@/components/ui/dialog'
 import { examCampaignApi } from '../api'
 import type { ExamCampaignDto, ExamGenerationConfig } from '../types'
 
@@ -154,22 +155,24 @@ export function GenerateExamsDialog({ open, examCampaign, onClose, onSuccess }: 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden border border-gray-100 animate-in fade-in zoom-in duration-200">
+    <Dialog open={open} onOpenChange={(o) => { if (!o && !generating) onClose() }}>
+      <DialogContent className="max-w-lg p-0 gap-0 overflow-hidden" hideClose>
         {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b bg-gradient-to-r from-blue-50 to-indigo-50">
+        <div className="flex items-center justify-between p-5 border-b bg-info/5">
           <div className="flex items-center gap-2">
-            <div className="p-2 bg-blue-600 rounded-lg text-white">
+            <div className="p-2 bg-info rounded-lg text-info-foreground">
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-gray-900">Tạo bộ đề thi ngẫu nhiên</h2>
-              <p className="text-xs text-gray-500 mt-0.5">Kỳ thi: {examCampaign.campaignName}</p>
+              <DialogTitle className="text-lg font-bold text-foreground">Tạo bộ đề thi ngẫu nhiên</DialogTitle>
+              <p className="text-xs text-muted-foreground mt-0.5">Kỳ thi: {examCampaign.campaignName}</p>
             </div>
           </div>
-          <Button variant="ghost" size="icon" onClick={onClose} className="rounded-full hover:bg-gray-200/50">
-            <X className="h-4 w-4" />
-          </Button>
+          <DialogClose asChild>
+            <Button variant="ghost" size="icon" className="rounded-full">
+              <X className="h-4 w-4" />
+            </Button>
+          </DialogClose>
         </div>
 
         {/* Content */}
@@ -343,7 +346,7 @@ export function GenerateExamsDialog({ open, examCampaign, onClose, onSuccess }: 
             </div>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

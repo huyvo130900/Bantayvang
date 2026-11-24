@@ -1,12 +1,14 @@
 import { useEffect, useState, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useAppSelector } from '@/app/hooks'
+import { useAppSelector, useIsDeptManager } from '@/app/hooks'
 import { getKyThiSchema, type CreateKyThiFormData } from '../schemas'
 import type { ExamCampaignDto } from '../types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { X, Check, ChevronDown } from 'lucide-react'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Dialog, DialogContent, DialogClose, DialogTitle } from '@/components/ui/dialog'
 import { departmentApi } from '@/features/departments/api'
 import type { DepartmentDto } from '@/features/departments/types'
 
@@ -55,7 +57,7 @@ const generateKyThiCode = () => {
 export function KyThiFormDialog({ open, examCampaign, onClose, onSubmit, isLoading }: KyThiFormDialogProps) {
   const isEdit = !!examCampaign
   const currentUser = useAppSelector((state) => state.auth.user)
-  const isDeptManager = currentUser?.role === 'DeptManager' || currentUser?.roleName === 'DeptManager'
+  const isDeptManager = useIsDeptManager()
 
   const [departments, setDepartments] = useState<DepartmentDto[]>([])
   const [searchTerm, setSearchTerm] = useState('')
@@ -183,24 +185,25 @@ export function KyThiFormDialog({ open, examCampaign, onClose, onSubmit, isLoadi
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+    <Dialog open={open} onOpenChange={(o) => { if (!o && !isLoading) onClose() }}>
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto p-0 gap-0" hideClose>
         <div className="flex items-center justify-between p-4 border-b">
-          <h2 className="text-lg font-semibold">{isEdit ? 'Sửa kỳ thi' : 'Tạo kỳ thi'}</h2>
-          <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
+          <DialogTitle className="text-lg font-semibold">{isEdit ? 'Sửa kỳ thi' : 'Tạo kỳ thi'}</DialogTitle>
+          <DialogClose asChild>
+            <Button variant="ghost" size="icon"><X className="h-4 w-4" /></Button>
+          </DialogClose>
         </div>
 
         <form onSubmit={form.handleSubmit(onSubmit)} className="p-4 space-y-4">
-          <label className="flex items-start gap-2 rounded-md border border-input p-3 cursor-pointer hover:bg-gray-50">
-            <input
-              type="checkbox"
+          <label className="flex items-start gap-2 rounded-md border border-input p-3 cursor-pointer hover:bg-muted">
+            <Checkbox
+              className="mt-0.5"
               checked={isPracticeMode}
-              onChange={(e) => togglePracticeMode(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-gray-300"
+              onCheckedChange={(checked) => togglePracticeMode(checked === true)}
             />
             <span>
-              <span className="text-sm font-medium text-gray-700 block">Chế độ luyện tập</span>
-              <span className="text-xs text-gray-400">
+              <span className="text-sm font-medium text-foreground block">Chế độ luyện tập</span>
+              <span className="text-xs text-muted-foreground">
                 Tồn tại vĩnh viễn để học viên tự luyện bất cứ lúc nào - không giới hạn thời gian, không giới hạn số lần làm lại, không tính vào thống kê đạt/không đạt chính thức.
               </span>
             </span>
@@ -400,13 +403,13 @@ export function KyThiFormDialog({ open, examCampaign, onClose, onSubmit, isLoadi
           </div>
 
           <div className="flex justify-end gap-2 pt-4 border-t">
-            <Button type="button" variant="outline" onClick={onClose}>Hủy</Button>
+            <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>Hủy</Button>
             <Button type="submit" disabled={isLoading}>
               {isLoading ? 'Đang lưu...' : isEdit ? 'Cập nhật' : 'Tạo mới'}
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

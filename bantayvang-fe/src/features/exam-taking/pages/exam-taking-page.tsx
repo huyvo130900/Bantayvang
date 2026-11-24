@@ -10,7 +10,9 @@ import { Button } from '@/components/ui/button'
 import { AlertTriangle, ChevronLeft, ChevronRight, Send, XCircle, ClipboardList } from 'lucide-react'
 import { MAX_CHEATING_WARNINGS } from '@/lib/constants'
 import { cn } from '@/lib/utils'
+import { toast } from '@/lib/toast'
 import type { ExamSubmissionDto, ExamQuestionDto } from '../types'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 
 export function ExamTakingPage() {
   const { examSubmissionId } = useParams<{ examSubmissionId: string }>()
@@ -207,7 +209,7 @@ export function ExamTakingPage() {
         }
         setSubmitError(msg)
         if (!showConfirm) {
-          alert(msg)
+          toast.error(msg)
         }
         isSubmittingRef.current = false
         setIsSubmitting(false)
@@ -223,7 +225,7 @@ export function ExamTakingPage() {
       }
       setSubmitError(msg)
       if (!showConfirm) {
-        alert(msg)
+        toast.error(msg)
       }
       isSubmittingRef.current = false
       setIsSubmitting(false)
@@ -326,8 +328,8 @@ export function ExamTakingPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen">
-        <div className="text-center text-gray-500">
+      <div className="flex items-center justify-center h-screen bg-background">
+        <div className="text-center text-muted-foreground">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-3" />
           Đang tải đề thi...
         </div>
@@ -337,11 +339,11 @@ export function ExamTakingPage() {
 
   if (submitError && (!examInfo || questions.length === 0)) {
     return (
-      <div className="flex items-center justify-center h-screen bg-gray-50">
-        <div className="bg-white p-8 rounded-xl shadow-lg max-w-md text-center space-y-4">
-          <XCircle className="h-16 w-16 text-red-500 mx-auto" />
-          <h2 className="text-2xl font-bold text-red-600">Lỗi Tải Bài Thi</h2>
-          <p className="text-gray-600">{submitError}</p>
+      <div className="flex items-center justify-center h-screen bg-background">
+        <div className="bg-card p-8 rounded-xl shadow-lg max-w-md text-center space-y-4">
+          <XCircle className="h-16 w-16 text-destructive mx-auto" />
+          <h2 className="text-2xl font-bold text-destructive">Lỗi Tải Bài Thi</h2>
+          <p className="text-muted-foreground">{submitError}</p>
           <Button onClick={() => navigate('/exam-waiting')} className="w-full mt-4">
             Quay lại phòng chờ
           </Button>
@@ -353,35 +355,35 @@ export function ExamTakingPage() {
   const currentQuestion = questions[currentIndex]
 
   return (
-    <div className="flex h-screen bg-gray-50 overflow-hidden relative">
+    <div className="flex h-screen bg-background overflow-hidden relative">
       {/* Force terminated overlay */}
       {isForceTerminated && (
-        <div className="fixed inset-0 bg-red-900/90 z-50 flex items-center justify-center">
-          <div className="bg-white rounded-2xl p-8 max-w-md text-center space-y-4">
-            <XCircle className="h-16 w-16 text-red-500 mx-auto" />
-            <h2 className="text-2xl font-bold text-red-600">Bài thi bị kết thúc</h2>
-            <p className="text-gray-600">
+        <div className="fixed inset-0 bg-red-950/90 z-50 flex items-center justify-center">
+          <div className="bg-card rounded-2xl p-8 max-w-md text-center space-y-4">
+            <XCircle className="h-16 w-16 text-destructive mx-auto" />
+            <h2 className="text-2xl font-bold text-destructive">Bài thi bị kết thúc</h2>
+            <p className="text-muted-foreground">
               {terminationReason || `Bạn đã vi phạm quy định gian lận quá ${MAX_CHEATING_WARNINGS} lần.`}
             </p>
-            <p className="text-sm text-gray-400">Bài thi đang được nộp tự động...</p>
+            <p className="text-sm text-muted-foreground">Bài thi đang được nộp tự động...</p>
           </div>
         </div>
       )}
 
       {/* Yêu cầu Fullscreen overlay */}
       {!isFullscreen && !isForceTerminated && examInfo && (
-        <div className="fixed inset-0 bg-slate-900/95 z-40 flex items-center justify-center backdrop-blur-sm">
-          <div className="bg-white rounded-2xl p-8 max-w-md text-center space-y-6 shadow-2xl border border-gray-100">
-            <div className="w-16 h-16 bg-amber-50 rounded-full flex items-center justify-center mx-auto text-amber-500 animate-pulse">
+        <div className="fixed inset-0 bg-black/80 z-40 flex items-center justify-center backdrop-blur-sm">
+          <div className="bg-card rounded-2xl p-8 max-w-md text-center space-y-6 shadow-2xl border border-border">
+            <div className="w-16 h-16 bg-warning/15 rounded-full flex items-center justify-center mx-auto text-warning-text animate-pulse">
               <AlertTriangle className="h-8 w-8" />
             </div>
             <div className="space-y-2">
-              <h2 className="text-xl font-bold text-slate-800">Chế độ toàn màn hình bắt buộc</h2>
-              <p className="text-sm text-gray-500">
+              <h2 className="text-xl font-bold text-foreground">Chế độ toàn màn hình bắt buộc</h2>
+              <p className="text-sm text-muted-foreground">
                 Để đảm bảo tính công bằng, bài thi yêu cầu màn hình phải hiển thị toàn màn hình (Fullscreen) trong suốt quá trình làm bài.
               </p>
             </div>
-            <div className="bg-amber-50 rounded-lg p-3 text-xs text-amber-700 text-left border border-amber-100">
+            <div className="bg-warning/10 rounded-lg p-3 text-xs text-warning-text text-left border border-warning/20">
               💡 <strong>Lưu ý:</strong>
               <ul className="list-disc pl-4 mt-1 space-y-1">
                 <li>Nếu bạn thoát chế độ này, hệ thống sẽ ghi nhận vi phạm.</li>
@@ -397,7 +399,7 @@ export function ExamTakingPage() {
 
       {/* Cheating warning toast */}
       {cheatingAlert && !isForceTerminated && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-red-600 text-white px-6 py-3 rounded-xl shadow-xl flex items-center gap-3 animate-pulse max-w-lg">
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-destructive text-destructive-foreground px-6 py-3 rounded-xl shadow-xl flex items-center gap-3 animate-pulse max-w-lg">
           <AlertTriangle className="h-5 w-5 shrink-0" />
           <span className="text-sm font-medium">{cheatingAlert}</span>
         </div>
@@ -405,7 +407,7 @@ export function ExamTakingPage() {
 
       {/* Toast: phím bị chặn (không phạt) */}
       {blockedKeyMessage && !isForceTerminated && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-amber-500 text-white px-6 py-3 rounded-xl shadow-xl flex items-center gap-3 max-w-lg transition-all">
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-warning text-warning-foreground px-6 py-3 rounded-xl shadow-xl flex items-center gap-3 max-w-lg transition-all">
           <span className="text-lg">🔒</span>
           <span className="text-sm font-medium">{blockedKeyMessage.replace('🔒 ', '')}</span>
         </div>
@@ -421,22 +423,22 @@ export function ExamTakingPage() {
 
       {/* Left: Question Navigation */}
       <div className={cn(
-        "fixed inset-y-0 left-0 z-30 w-64 bg-white border-r flex flex-col transition-transform duration-300 ease-in-out md:relative md:w-56 shrink-0",
+        "fixed inset-y-0 left-0 z-30 w-64 bg-card border-r flex flex-col transition-transform duration-300 ease-in-out md:relative md:w-56 shrink-0",
         isSidebarOpen ? "translate-x-0" : "max-md:-translate-x-full"
       )}>
         <div className="p-4 border-b flex items-center justify-between">
           <ExamTimer formattedTime={formattedTime} isWarning={isWarning} isCritical={isCritical} />
           <button
             onClick={() => setIsSidebarOpen(false)}
-            className="md:hidden text-gray-400 hover:text-gray-600 p-1"
+            className="md:hidden text-muted-foreground hover:text-foreground p-1"
             title="Đóng bảng câu hỏi"
           >
             <XCircle className="h-5 w-5" />
           </button>
         </div>
         {warningCount > 0 && (
-          <div className="px-3 py-2 bg-red-50 border-b border-red-100">
-            <p className="text-xs text-red-600 font-medium flex items-center gap-1">
+          <div className="px-3 py-2 bg-destructive/10 border-b border-destructive/20">
+            <p className="text-xs text-destructive font-medium flex items-center gap-1">
               <AlertTriangle className="h-3 w-3" /> {warningCount}/{MAX_CHEATING_WARNINGS} lần vi phạm
             </p>
           </div>
@@ -462,10 +464,10 @@ export function ExamTakingPage() {
       {/* Main: Question */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Mobile top bar */}
-        <div className="md:hidden border-b bg-white px-4 py-2.5 flex items-center justify-between shadow-sm shrink-0 z-10">
+        <div className="md:hidden border-b bg-card px-4 py-2.5 flex items-center justify-between shadow-sm shrink-0 z-10">
           <button
             onClick={() => setIsSidebarOpen(true)}
-            className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 bg-gray-100 px-3 py-2 rounded-lg hover:bg-gray-200 transition-colors"
+            className="flex items-center gap-1.5 text-xs font-semibold text-foreground bg-muted px-3 py-2 rounded-lg hover:bg-muted/70 transition-colors"
           >
             <ClipboardList className="h-4 w-4 text-primary" />
             <span>Câu {currentIndex + 1}/{questions.length}</span>
@@ -522,11 +524,11 @@ export function ExamTakingPage() {
         </div>
 
         {/* Navigation footer */}
-        <div className="border-t bg-white px-4 sm:px-6 py-3 flex items-center justify-between">
+        <div className="border-t bg-card px-4 sm:px-6 py-3 flex items-center justify-between">
           <Button variant="outline" size="sm" onClick={() => setCurrentIndex(i => Math.max(0, i - 1))} disabled={currentIndex === 0}>
             <ChevronLeft className="h-4 w-4 mr-1" /> <span className="hidden sm:inline">Câu trước</span>
           </Button>
-          <span className="text-xs sm:text-sm text-gray-500 font-medium">Câu {currentIndex + 1} / {questions.length}</span>
+          <span className="text-xs sm:text-sm text-muted-foreground font-medium">Câu {currentIndex + 1} / {questions.length}</span>
           <Button variant="outline" size="sm" onClick={() => setCurrentIndex(i => Math.min(questions.length - 1, i + 1))} disabled={currentIndex === questions.length - 1}>
             <span className="hidden sm:inline">Câu tiếp</span> <ChevronRight className="h-4 w-4 ml-1" />
           </Button>
@@ -534,43 +536,51 @@ export function ExamTakingPage() {
       </div>
 
       {/* Confirm submit modal */}
-      {showConfirm && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 backdrop-blur-sm">
-          <div className="bg-white rounded-xl shadow-2xl p-6 max-w-md w-full space-y-4 border border-gray-100">
+      {/* BUG FIX: Radix Dialog lets Esc/overlay-click close it at any time via onOpenChange - unlike
+          the old hand-rolled div (no backdrop onClick, no Esc handling), which made it impossible to
+          dismiss while a submit was in flight. handleSubmitExam's error branches check `showConfirm`
+          captured in its own closure at call time to decide whether to show a toast (assuming the
+          dialog, with its inline error text, is still open) - if the dialog could be dismissed mid-
+          request, a failed submit would show neither the inline error nor a toast. Block dismissal
+          while isSubmitting to preserve the original invariant that this only closes after the
+          request settles. */}
+      <Dialog open={showConfirm} onOpenChange={(o) => { if (!isSubmitting) setShowConfirm(o) }}>
+        <DialogContent className="max-w-md">
             <div className="flex items-center gap-3">
               <div className={cn(
                 "p-2 rounded-full",
-                unansweredQuestions.length > 0 ? "bg-amber-50 text-amber-600" : "bg-green-50 text-green-600"
+                unansweredQuestions.length > 0 ? "bg-warning/15 text-warning-text" : "bg-success/10 text-success"
               )}>
                 <AlertTriangle className="h-6 w-6" />
               </div>
-              <h3 className="font-semibold text-lg text-gray-900">Xác nhận nộp bài</h3>
+              <DialogTitle className="font-semibold text-lg text-foreground">Xác nhận nộp bài</DialogTitle>
             </div>
 
             {unansweredQuestions.length > 0 ? (
               <div className="space-y-3">
-                <div className="p-3 bg-amber-50/80 border border-amber-100 rounded-lg text-sm text-amber-800">
-                  <p className="font-semibold text-amber-900">
+                <div className="p-3 bg-warning/10 border border-warning/20 rounded-lg text-sm text-warning-text">
+                  <p className="font-semibold text-warning-text">
                     Cảnh báo: Bạn còn {unansweredQuestions.length} câu hỏi chưa hoàn thành!
                   </p>
-                  <p className="text-xs text-amber-700 mt-1">
+                  <p className="text-xs text-warning-text/90 mt-1">
                     Nhập vào số câu dưới đây để di chuyển nhanh tới câu hỏi chưa làm và bổ sung câu trả lời.
                   </p>
                 </div>
 
                 {/* Grid of unanswered questions */}
-                <div className="max-h-36 overflow-y-auto border border-amber-100 rounded-lg p-2.5 bg-amber-50/20">
+                <div className="max-h-36 overflow-y-auto border border-warning/20 rounded-lg p-2.5 bg-warning/5">
                   <div className="flex flex-wrap gap-2">
                     {unansweredQuestions.map((q) => {
                       const idx = questions.findIndex((item) => item.id === q.id)
                       return (
                         <button
                           key={q.id}
+                          disabled={isSubmitting}
                           onClick={() => {
                             setCurrentIndex(idx)
                             setShowConfirm(false)
                           }}
-                          className="h-8 min-w-[3.5rem] px-2 bg-white border border-amber-200 hover:border-amber-400 hover:bg-amber-100 rounded text-xs font-semibold text-amber-800 transition-colors shadow-sm cursor-pointer flex items-center justify-center gap-0.5"
+                          className="h-8 min-w-[3.5rem] px-2 bg-card border border-warning/30 hover:border-warning/60 hover:bg-warning/15 rounded text-xs font-semibold text-warning-text transition-colors shadow-sm cursor-pointer flex items-center justify-center gap-0.5 disabled:opacity-50 disabled:cursor-not-allowed"
                           title={`Chuyển tới câu ${idx + 1}`}
                         >
                           Câu {idx + 1}
@@ -580,35 +590,34 @@ export function ExamTakingPage() {
                   </div>
                 </div>
 
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-muted-foreground">
                   Bạn có chắc chắn vẫn muốn nộp bài thi ngay bây giờ không?
                 </p>
               </div>
             ) : (
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 Chúc mừng! Bạn đã hoàn thành tất cả các câu hỏi. Bạn có chắc chắn muốn nộp bài thi ngay bây giờ?
               </p>
             )}
 
-            {submitError && <p className="text-sm text-red-600 font-medium">{submitError}</p>}
-            
-            <div className="flex gap-3 justify-end pt-2 border-t border-gray-100">
-              <Button variant="outline" onClick={() => setShowConfirm(false)}>
+            {submitError && <p className="text-sm text-destructive font-medium">{submitError}</p>}
+
+            <div className="flex gap-3 justify-end pt-2 border-t border-border">
+              <Button variant="outline" onClick={() => setShowConfirm(false)} disabled={isSubmitting}>
                 Hủy
               </Button>
-              <Button 
-                onClick={() => handleSubmitExam()} 
+              <Button
+                onClick={() => handleSubmitExam()}
                 disabled={isSubmitting}
                 className={cn(
-                  unansweredQuestions.length > 0 && "bg-amber-600 hover:bg-amber-700 text-white"
+                  unansweredQuestions.length > 0 && "bg-warning hover:bg-warning/90 text-warning-foreground"
                 )}
               >
                 {isSubmitting ? 'Đang nộp...' : 'Xác nhận nộp'}
               </Button>
             </div>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

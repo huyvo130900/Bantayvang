@@ -16,7 +16,7 @@ namespace BanTayVang.API.Services.Impl
             _logger = logger;
         }
 
-        public async Task<BaseResponseDto<DashboardDto>> GetDashboardAsync()
+        public async Task<BaseResponseDto<DashboardDto>> GetDashboardAsync(string? departmentFilter = null)
         {
             try
             {
@@ -29,22 +29,32 @@ namespace BanTayVang.API.Services.Impl
                     .Select(k => k.Id)
                     .ToListAsync();
 
+                // departmentFilter != null nghĩa là gọi cho Quản lý khoa (dashboard riêng theo
+                // khoa) - mọi truy vấn bên dưới phải thu hẹp đúng về khoa đó, cùng cách so khớp
+                // chuỗi Department dùng xuyên suốt hệ thống (DepartmentAuthHelper), để nhất quán
+                // với cách Ngân hàng câu hỏi/Kỳ thi đã lọc theo khoa cho vai trò này.
                 var examPapersQuery = _context.ExamPapers
-                    .Where(d => d.ExamCampaignId == null || !practiceExamCampaignIds.Contains(d.ExamCampaignId.Value));
+                    .Where(d => d.ExamCampaignId == null || !practiceExamCampaignIds.Contains(d.ExamCampaignId.Value))
+                    .Where(d => departmentFilter == null || d.Department == departmentFilter);
                 var submissionsQuery = _context.ExamSubmissions
-                    .Where(b => b.ExamCampaignId == null || !practiceExamCampaignIds.Contains(b.ExamCampaignId.Value));
+                    .Where(b => b.ExamCampaignId == null || !practiceExamCampaignIds.Contains(b.ExamCampaignId.Value))
+                    .Where(b => departmentFilter == null || (b.ExamPaper != null && b.ExamPaper.Department == departmentFilter));
+                var usersQuery = _context.Users
+                    .Where(u => departmentFilter == null || u.Department == departmentFilter);
+                var cheatWarningsQuery = _context.CheatWarnings
+                    .Where(c => departmentFilter == null || (c.ExamSubmission != null && c.ExamSubmission.ExamPaper != null && c.ExamSubmission.ExamPaper.Department == departmentFilter));
 
                 var dashboard = new DashboardDto
                 {
-                    TotalUsers = await _context.Users.CountAsync(),
-                    ActiveUsers = await _context.Users.CountAsync(u => u.Status == true),
-                    TotalQuestions = await _context.Questions.CountAsync(c => c.IsDeleted != true),
+                    TotalUsers = await usersQuery.CountAsync(),
+                    ActiveUsers = await usersQuery.CountAsync(u => u.Status == true),
+                    TotalQuestions = await _context.Questions.CountAsync(c => c.IsDeleted != true && (departmentFilter == null || c.Department == departmentFilter)),
                     TotalExams = await examPapersQuery.CountAsync(),
                     ActiveExams = await examPapersQuery.CountAsync(d => d.Status == "Active"),
                     TotalSubmissions = await submissionsQuery.CountAsync(),
                     InProgressExams = await submissionsQuery.CountAsync(b => b.Status == "InProgress"),
                     CompletedExams = await submissionsQuery.CountAsync(b => b.Status == "Completed"),
-                    TotalCheatingWarnings = await _context.CheatWarnings.CountAsync()
+                    TotalCheatingWarnings = await cheatWarningsQuery.CountAsync()
                 };
 
                 var completedScores = await submissionsQuery
@@ -59,6 +69,7 @@ namespace BanTayVang.API.Services.Impl
                     .AsNoTracking()
                     .IgnoreQueryFilters()
                     .Where(b => b.Status == "Completed" && (b.ExamCampaignId == null || !practiceExamCampaignIds.Contains(b.ExamCampaignId.Value)))
+                    .Where(b => departmentFilter == null || (b.ExamPaper != null && b.ExamPaper.Department == departmentFilter))
                     .OrderByDescending(b => b.SubmitTime)
                     .Take(10)
                     .Include(b => b.User)

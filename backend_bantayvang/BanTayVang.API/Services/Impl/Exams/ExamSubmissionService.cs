@@ -264,41 +264,44 @@ namespace BanTayVang.API.Services.Impl.Exams
 
                     // Nhóm danh sách câu trả lời theo QuestionId để dọn dẹp và lưu đồng bộ
                     var answersByQuestion = submitDto.Answers
-                        .GroupBy(a => a.QuestionId);
+                        .GroupBy(a => a.QuestionId)
+                        .ToList();
 
-                    foreach (var group in answersByQuestion)
+                    // PERF: trước đây vòng lặp này, với mỗi câu hỏi, gọi DeleteAnswersByQuestionAsync
+                    // (1 SELECT + 1 SaveChanges) rồi AddAsync từng đáp án (mỗi lần lại 1 SaveChanges
+                    // nữa) - bài 40 câu tốn ~80 lượt đi về DB, đúng vào lúc hết giờ khi cả phòng thi
+                    // nộp cùng lúc. Giờ: 1 lệnh DELETE cho tất cả câu, rồi 1 lần ghi cho cả lô.
+                    await _submissionDetailRepository.DeleteAnswersByQuestionsAsync(
+                        submitDto.ExamSubmissionId,
+                        answersByQuestion.Select(g => g.Key).ToList());
+
+                    var detailsToSave = new List<SubmissionDetail>();
+
+                    foreach (var answer in answersByQuestion.SelectMany(g => g))
                     {
-                        var questionId = group.Key;
-
-                        // Xóa các câu trả lời cũ/placeholder của câu hỏi này
-                        await _submissionDetailRepository.DeleteAnswersByQuestionAsync(submitDto.ExamSubmissionId, questionId);
-
-                        // Lưu các câu trả lời mới
-                        foreach (var answer in group)
+                        // ValidateAnswerAsync chỉ kiểm tra dữ liệu trong bộ nhớ, không truy vấn DB
+                        var validationResult = await ValidateAnswerAsync(answer, cancellationToken);
+                        if (!validationResult.Success)
                         {
-                            var validationResult = await ValidateAnswerAsync(answer, cancellationToken);
-                            if (!validationResult.Success)
-                            {
-                                await _securityService.LogSecurityEventAsync("INVALID_ANSWER_IN_SUBMISSION",
-                                    $"User {userId} submitted invalid answer in final submission",
-                                    userId, "High", cancellationToken);
-                                continue; // Bỏ qua đáp án không hợp lệ nhưng không làm dừng cả bài thi
-                            }
-
-                            var detail = new SubmissionDetail
-                            {
-                                ExamSubmissionId = answer.ExamSubmissionId,
-                                QuestionId = answer.QuestionId,
-                                SelectedOptionId = answer.SelectedOptionId,
-                                EssayAnswer = SanitizeTextInput(answer.EssayAnswer),
-                                EssayImageUrl = answer.EssayImageUrl,
-                                AnswerTime = DateTime.UtcNow.AddHours(7),
-                                IsSaved = true
-                            };
-
-                            await _submissionDetailRepository.AddAsync(detail);
+                            await _securityService.LogSecurityEventAsync("INVALID_ANSWER_IN_SUBMISSION",
+                                $"User {userId} submitted invalid answer in final submission",
+                                userId, "High", cancellationToken);
+                            continue; // Bỏ qua đáp án không hợp lệ nhưng không làm dừng cả bài thi
                         }
+
+                        detailsToSave.Add(new SubmissionDetail
+                        {
+                            ExamSubmissionId = answer.ExamSubmissionId,
+                            QuestionId = answer.QuestionId,
+                            SelectedOptionId = answer.SelectedOptionId,
+                            EssayAnswer = SanitizeTextInput(answer.EssayAnswer),
+                            EssayImageUrl = answer.EssayImageUrl,
+                            AnswerTime = DateTime.UtcNow.AddHours(7),
+                            IsSaved = true
+                        });
                     }
+
+                    await _submissionDetailRepository.AddRangeAsync(detailsToSave);
 
                     // Grade the exam automatically (MCQs graded, Essays left ungraded)
                     var (correctAnswers, totalScore) = await GradeExamAsync(submitDto.ExamSubmissionId);

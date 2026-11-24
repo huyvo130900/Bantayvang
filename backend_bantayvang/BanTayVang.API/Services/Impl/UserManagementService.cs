@@ -57,12 +57,16 @@ namespace BanTayVang.API.Services.Impl
                 // BUG FIX: Skip/Take with no OrderBy has no guaranteed row order in SQL Server, so
                 // page 2+ could show duplicate or missing rows compared to page 1. Order by Id for
                 // a stable, deterministic sort.
-                var pagedUsers = query
+                // PERF: trước đây dùng .ToList() đồng bộ (chặn thread pool trên đường async) và
+                // không có AsNoTracking, nên EF theo dõi thay đổi cho từng User + ManagedDepartment
+                // của một danh sách chỉ để đọc.
+                var pagedUsers = (await query
+                    .AsNoTracking()
                     .OrderBy(u => u.Id)
                     .Skip((filter.PageNumber - 1) * filter.PageSize)
                     .Take(filter.PageSize)
                     .Include(u => u.ManagedDepartment)
-                    .ToList()
+                    .ToListAsync())
                     .Select(u => MapToDto(u))
                     .ToList();
 

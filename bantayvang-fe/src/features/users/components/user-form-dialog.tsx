@@ -1,12 +1,15 @@
 import { useEffect, useState, useRef } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm, useWatch, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useAppSelector } from '@/app/hooks'
+import { useAppSelector, useIsDeptManager } from '@/app/hooks'
 import { createUserSchema, updateUserSchema, type CreateUserFormData, type UpdateUserFormData } from '../schemas'
 import type { UserDto } from '../types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { X, Check, ChevronDown } from 'lucide-react'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Dialog, DialogContent, DialogClose, DialogTitle } from '@/components/ui/dialog'
 import { departmentApi } from '@/features/departments/api'
 import type { DepartmentDto } from '@/features/departments/types'
 import { ROLE_IDS } from '@/lib/constants'
@@ -22,7 +25,7 @@ interface UserFormDialogProps {
 export function UserFormDialog({ open, user, onClose, onSubmit, isLoading }: UserFormDialogProps) {
   const isEdit = !!user
   const currentUser = useAppSelector((state) => state.auth.user)
-  const isUserDeptManager = currentUser?.role === 'DeptManager' || currentUser?.roleName === 'DeptManager'
+  const isUserDeptManager = useIsDeptManager()
   const myKhoa = currentUser?.deptManagerDeptName || currentUser?.department || null
 
   const [departments, setDepartments] = useState<DepartmentDto[]>([])
@@ -122,11 +125,13 @@ export function UserFormDialog({ open, user, onClose, onSubmit, isLoading }: Use
   })
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+    <Dialog open={open} onOpenChange={(o) => { if (!o && !isLoading) onClose() }}>
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto p-0 gap-0" hideClose>
         <div className="flex items-center justify-between p-4 border-b">
-          <h2 className="text-lg font-semibold">{isEdit ? 'Sửa người dùng' : 'Thêm người dùng'}</h2>
-          <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
+          <DialogTitle className="text-lg font-semibold">{isEdit ? 'Sửa người dùng' : 'Thêm người dùng'}</DialogTitle>
+          <DialogClose asChild>
+            <Button variant="ghost" size="icon"><X className="h-4 w-4" /></Button>
+          </DialogClose>
         </div>
 
         <form onSubmit={form.handleSubmit(handleFormSubmit)} className="p-4 space-y-4">
@@ -230,25 +235,30 @@ export function UserFormDialog({ open, user, onClose, onSubmit, isLoading }: Use
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Vai trò *">
-              <select
-                {...form.register('roleId', { valueAsNumber: true })}
-                value={watchedRole}
-                onChange={e => {
-                  form.setValue('roleId', parseInt(e.target.value))
-                }}
+            <Field label="Vai trò *" error={form.formState.errors.roleId?.message}>
+              <Select
+                value={String(watchedRole)}
+                onValueChange={(v) => form.setValue('roleId', parseInt(v))}
                 disabled={isUserDeptManager}
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed"
               >
-                <option value={ROLE_IDS.ADMIN}>Admin</option>
-                <option value={ROLE_IDS.DEPT_MANAGER}>Quản lý Khoa</option>
-                <option value={ROLE_IDS.STUDENT}>Thí sinh</option>
-                <option value={ROLE_IDS.THI_SINH_NGOAI}>Thí sinh ngoài</option>
-              </select>
+                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={String(ROLE_IDS.ADMIN)}>Admin</SelectItem>
+                  <SelectItem value={String(ROLE_IDS.DEPT_MANAGER)}>Quản lý Khoa</SelectItem>
+                  <SelectItem value={String(ROLE_IDS.STUDENT)}>Thí sinh</SelectItem>
+                  <SelectItem value={String(ROLE_IDS.THI_SINH_NGOAI)}>Thí sinh ngoài</SelectItem>
+                </SelectContent>
+              </Select>
             </Field>
             <Field label="Trạng thái">
               <div className="flex items-center h-10 gap-2">
-                <input type="checkbox" {...form.register('status')} id="status" className="h-4 w-4 rounded border-gray-300" />
+                <Controller
+                  control={form.control}
+                  name="status"
+                  render={({ field }) => (
+                    <Checkbox id="status" checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />
+                  )}
+                />
                 <label htmlFor="status" className="text-sm">Hoạt động</label>
               </div>
             </Field>
@@ -257,29 +267,31 @@ export function UserFormDialog({ open, user, onClose, onSubmit, isLoading }: Use
           {/* Chọn Khoa khi role = DeptManager */}
           {isDeptManager && (
             <Field label="Khoa quản lý *" error={form.formState.errors.deptManagerDeptId?.message}>
-              <select
-                {...form.register('deptManagerDeptId', { setValueAs: (v) => v === "" || Number.isNaN(parseInt(v)) ? null : parseInt(v) })}
-                value={watchedDeptManagerDeptId ?? ''}
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              <Select
+                value={watchedDeptManagerDeptId != null ? String(watchedDeptManagerDeptId) : '__none__'}
+                onValueChange={(v) => form.setValue('deptManagerDeptId', v === '__none__' ? null : parseInt(v), { shouldValidate: true })}
               >
-                <option value="">— Chọn khoa —</option>
-                {departments.map(d => (
-                  <option key={d.id} value={d.id}>{d.departmentName} ({d.deptCode})</option>
-                ))}
-              </select>
-              <p className="text-xs text-blue-600 mt-1">Quản lý Khoa chỉ thấy dữ liệu của khoa được gán</p>
+                <SelectTrigger className="w-full"><SelectValue placeholder="— Chọn khoa —" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">— Chọn khoa —</SelectItem>
+                  {departments.map(d => (
+                    <SelectItem key={d.id} value={String(d.id)}>{d.departmentName} ({d.deptCode})</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-info mt-1">Quản lý Khoa chỉ thấy dữ liệu của khoa được gán</p>
             </Field>
           )}
 
           <div className="flex justify-end gap-2 pt-4 border-t">
-            <Button type="button" variant="outline" onClick={onClose}>Hủy</Button>
+            <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>Hủy</Button>
             <Button type="submit" disabled={isLoading}>
               {isLoading ? 'Đang lưu...' : isEdit ? 'Cập nhật' : 'Tạo mới'}
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }
 

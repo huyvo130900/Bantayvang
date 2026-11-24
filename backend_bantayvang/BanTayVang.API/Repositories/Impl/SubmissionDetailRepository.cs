@@ -61,6 +61,20 @@ namespace BanTayVang.API.Repositories.Impl
             }
         }
 
+        public async Task DeleteAnswersByQuestionsAsync(int examSubmissionId, IEnumerable<int> questionIds)
+        {
+            var ids = questionIds as IList<int> ?? questionIds.ToList();
+            if (ids.Count == 0) return;
+
+            // ExecuteDeleteAsync: 1 câu lệnh DELETE duy nhất, không nạp entity lên bộ nhớ.
+            // Chạy ngay lập tức nhưng vẫn nằm trong transaction đang mở của nơi gọi.
+            await _dbSet
+                .Where(c => c.ExamSubmissionId == examSubmissionId
+                    && c.QuestionId != null
+                    && ids.Contains(c.QuestionId.Value))
+                .ExecuteDeleteAsync();
+        }
+
         public async Task DeleteAnswersByQuestionAsync(int examSubmissionId, int questionId)
         {
             var records = await _dbSet
