@@ -44,25 +44,59 @@ namespace BanTayVang.API.Services.Impl
                 var cheatWarningsQuery = _context.CheatWarnings
                     .Where(c => departmentFilter == null || (c.ExamSubmission != null && c.ExamSubmission.ExamPaper != null && c.ExamSubmission.ExamPaper.Department == departmentFilter));
 
+                // PERF: trước đây khối này là 9 câu CountAsync + 1 câu lấy toàn bộ điểm, mỗi câu
+                // một lượt đi về DB -> 10 round-trip tuần tự chỉ để vẽ mấy ô số trên dashboard
+                // (DbContext không thread-safe nên không chạy song song được).
+                // Giờ gộp các con số cùng bảng vào MỘT truy vấn bằng đếm có điều kiện, và để SQL
+                // tự tính điểm trung bình thay vì kéo cả danh sách điểm về RAM rồi .Average()
+                // trong C# - còn 5 round-trip.
+                var userStats = await usersQuery
+                    .GroupBy(_ => 1)
+                    .Select(g => new
+                    {
+                        Total = g.Count(),
+                        Active = g.Count(u => u.Status == true)
+                    })
+                    .FirstOrDefaultAsync();
+
+                var examPaperStats = await examPapersQuery
+                    .GroupBy(_ => 1)
+                    .Select(g => new
+                    {
+                        Total = g.Count(),
+                        Active = g.Count(d => d.Status == "Active")
+                    })
+                    .FirstOrDefaultAsync();
+
+                var submissionStats = await submissionsQuery
+                    .GroupBy(_ => 1)
+                    .Select(g => new
+                    {
+                        Total = g.Count(),
+                        InProgress = g.Count(b => b.Status == "InProgress"),
+                        Completed = g.Count(b => b.Status == "Completed"),
+                        // AVG tính thẳng trong SQL; trả về null khi không có bài nào đã chấm
+                        AverageScore = g
+                            .Where(b => b.Status == "Completed" && b.TotalScore != null)
+                            .Average(b => (double?)b.TotalScore)
+                    })
+                    .FirstOrDefaultAsync();
+
                 var dashboard = new DashboardDto
                 {
-                    TotalUsers = await usersQuery.CountAsync(),
-                    ActiveUsers = await usersQuery.CountAsync(u => u.Status == true),
+                    // FirstOrDefaultAsync trả null khi bảng không có dòng nào khớp filter -
+                    // khi đó mọi số đếm là 0.
+                    TotalUsers = userStats?.Total ?? 0,
+                    ActiveUsers = userStats?.Active ?? 0,
                     TotalQuestions = await _context.Questions.CountAsync(c => c.IsDeleted != true && (departmentFilter == null || c.Department == departmentFilter)),
-                    TotalExams = await examPapersQuery.CountAsync(),
-                    ActiveExams = await examPapersQuery.CountAsync(d => d.Status == "Active"),
-                    TotalSubmissions = await submissionsQuery.CountAsync(),
-                    InProgressExams = await submissionsQuery.CountAsync(b => b.Status == "InProgress"),
-                    CompletedExams = await submissionsQuery.CountAsync(b => b.Status == "Completed"),
-                    TotalCheatingWarnings = await cheatWarningsQuery.CountAsync()
+                    TotalExams = examPaperStats?.Total ?? 0,
+                    ActiveExams = examPaperStats?.Active ?? 0,
+                    TotalSubmissions = submissionStats?.Total ?? 0,
+                    InProgressExams = submissionStats?.InProgress ?? 0,
+                    CompletedExams = submissionStats?.Completed ?? 0,
+                    TotalCheatingWarnings = await cheatWarningsQuery.CountAsync(),
+                    AverageScore = submissionStats?.AverageScore ?? 0
                 };
-
-                var completedScores = await submissionsQuery
-                    .Where(b => b.Status == "Completed" && b.TotalScore != null)
-                    .Select(b => (double)b.TotalScore.GetValueOrDefault())
-                    .ToListAsync();
-
-                dashboard.AverageScore = completedScores.Any() ? completedScores.Average() : 0;
 
                 // Recent activities (last 10 completed exams)
                 var recentExams = await _context.ExamSubmissions

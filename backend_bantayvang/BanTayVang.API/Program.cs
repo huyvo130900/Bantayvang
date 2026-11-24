@@ -328,6 +328,13 @@ builder.Services.AddScoped<BanTayVang.API.Services.Interfaces.IAuditLogService, 
 
 // Background Jobs
 builder.Services.AddHostedService<BanTayVang.API.BackgroundJobs.AutoSubmitExpiredExamsJob>();
+// BUG FIX: AutoPublishExpiredExamsJob viết đầy đủ và đúng chuẩn BackgroundService nhưng CHƯA BAO
+// GIỜ được đăng ký ở đây, nên tính năng "tự công bố điểm khi kỳ thi hết hạn" thực tế không hoạt
+// động - lúc nào cũng phải bấm công bố tay. Xác nhận bằng log khởi động: dòng
+// "AutoPublishExpiredExamsJob started" không hề xuất hiện. Đáng chú ý là có 3 chỗ khác trong code
+// (AiGradingWorker, GradingController, CategoryService) viện dẫn job này như thể nó đang chạy,
+// nên lỗi loại này rất dễ sống lâu mà không ai phát hiện.
+builder.Services.AddHostedService<BanTayVang.API.BackgroundJobs.AutoPublishExpiredExamsJob>();
 
 // AI Grading
 builder.Services.Configure<BanTayVang.API.Configuration.AiGradingSettings>(
