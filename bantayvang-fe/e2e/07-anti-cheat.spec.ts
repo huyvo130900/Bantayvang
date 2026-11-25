@@ -15,7 +15,15 @@ function extractIdentity(sqlOutput: string): number {
     .filter((l) => l.length > 0 && !/rows? affected/i.test(l))
   const id = Number(lines.pop())
   if (!Number.isFinite(id)) {
-    throw new Error(`extractIdentity: could not parse an id from sqlcmd output: ${JSON.stringify(sqlOutput)}`)
+    // Thong diep cu ("khong parse duoc id") che mat nguyen nhan that: thuong la INSERT bi
+    // unique index chan vi lan chay truoc de lai du lieu. Noi ro ra de khoi phai dieu tra lai.
+    const hint = /duplicate key/i.test(sqlOutput)
+      ? ' -- INSERT bi chan boi unique index (du lieu lan chay truoc chua duoc don). '
+        + 'Kiem ExamSubmissions con dong InProgress nao cua cung (UserId, ExamPaperId) khong.'
+      : ''
+    throw new Error(
+      `extractIdentity: could not parse an id from sqlcmd output: ${JSON.stringify(sqlOutput)}${hint}`
+    )
   }
   return id
 }
@@ -39,6 +47,20 @@ test.describe('Chống gian lận khi thi', () => {
   })
 
   test('Chuyển tab (blur) -> cảnh báo tăng lên, đồng bộ lại đúng sau F5', async ({ page }) => {
+    // Spec 03 (autosave) cung dang nhap bang user 381 va vao thi tren DUNG de thi seed nay qua UI,
+    // de lai 1 ExamSubmission 'InProgress'. Unique index UX_ExamSubmissions_User_Exam_InProgress
+    // (xem Program.cs) chan INSERT thu hai cho cung (UserId, ExamPaperId) -> test nay fail voi loi
+    // "Cannot insert duplicate key row". Don sach bai cua user 381 tren de thi seed truoc khi chen,
+    // de spec khong phu thuoc thu tu chay.
+    execSync(
+      `sqlcmd ${SQLCMD_CONN} -Q "SET QUOTED_IDENTIFIER ON; `
+      + `DELETE FROM CheatWarnings WHERE ExamSubmissionId IN (SELECT Id FROM ExamSubmissions WHERE UserId=381 AND ExamPaperId=${state.examPaperId}); `
+      + `DELETE FROM SubmissionDetails WHERE ExamSubmissionId IN (SELECT Id FROM ExamSubmissions WHERE UserId=381 AND ExamPaperId=${state.examPaperId}); `
+      + `DELETE FROM AuditLogs WHERE ExamSubmissionId IN (SELECT Id FROM ExamSubmissions WHERE UserId=381 AND ExamPaperId=${state.examPaperId}); `
+      + `DELETE FROM ExamSubmissions WHERE UserId=381 AND ExamPaperId=${state.examPaperId};" -h -1 -W`,
+      { encoding: 'utf8' }
+    )
+
     const out = execSync(
       `sqlcmd ${SQLCMD_CONN} -Q "SET QUOTED_IDENTIFIER ON; INSERT INTO ExamSubmissions (ExamPaperId, UserId, StartTime, Status, TotalQuestions, ExamPaperCode, ExamCampaignId, IsIndividualResultPublished, WarningCount) VALUES (${state.examPaperId}, 381, DATEADD(HOUR,7,GETUTCDATE()), 'InProgress', 1, '${state.examPaperCode}', ${state.campaignId}, 0, 0); SELECT SCOPE_IDENTITY();" -h -1 -W`,
       { encoding: 'utf8' }

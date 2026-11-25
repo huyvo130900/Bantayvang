@@ -3,7 +3,7 @@ import { mintToken } from './jwt-helper'
 import { loginWithToken } from './auth-helper'
 
 test.describe('Vai trò Quản lý khoa (Dept Manager)', () => {
-  test('Đăng nhập -> dashboard đúng khoa, sidebar chỉ có 7 mục dành riêng', async ({ page }) => {
+  test('Đăng nhập -> dashboard đúng khoa, sidebar đúng các mục dành riêng', async ({ page }) => {
     const token = mintToken({
       userId: 305,
       username: 'THP07',
@@ -17,13 +17,17 @@ test.describe('Vai trò Quản lý khoa (Dept Manager)', () => {
     await expect(page).toHaveURL(/\/dept-manager\/dashboard/, { timeout: 10_000 })
     await expect(page.getByText('Công xa').first()).toBeVisible({ timeout: 10_000 })
 
-    // Sidebar chi co dung 7 muc danh cho Dept Manager - khong co Nguoi dung/Khoa/Thong ke/Audit
-    // Log/Loai cau hoi (chi Admin moi thay cac muc nay).
-    const allowedItems = ['Tổng quan', 'Ngân hàng câu hỏi', 'Kỳ thi', 'Kết quả thi', 'Chấm điểm', 'Duyệt đăng ký', 'Thông báo']
+    // Menu Quan ly khoa da duoc mo rong co chu dich (xem deptManagerNavItems trong
+    // components/layout/nav-config.ts): them Nguoi dung, Thong ke, Audit Log - deu da bi
+    // backend thu hep ve dung khoa cua minh. Hai muc chi danh cho Admin van phai vang mat.
+    const allowedItems = [
+      'Tổng quan', 'Người dùng', 'Ngân hàng câu hỏi', 'Kỳ thi', 'Kết quả thi',
+      'Chấm điểm', 'Duyệt đăng ký', 'Thống kê', 'Audit Log', 'Thông báo',
+    ]
     for (const label of allowedItems) {
       await expect(page.getByRole('link', { name: label })).toBeVisible()
     }
-    const forbiddenItems = ['Người dùng', 'Khoa/Phòng ban', 'Thống kê', 'Audit Log', 'Loại câu hỏi']
+    const forbiddenItems = ['Khoa/Phòng ban', 'Loại câu hỏi']
     for (const label of forbiddenItems) {
       await expect(page.getByRole('link', { name: label })).toHaveCount(0)
     }

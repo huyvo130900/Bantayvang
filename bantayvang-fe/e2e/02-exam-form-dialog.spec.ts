@@ -1,12 +1,41 @@
 import { test, expect } from '@playwright/test'
+import { execSync } from 'child_process'
 import { loginWithForm } from './auth-helper'
 import { loadState, type E2EState } from './state'
+import { openDialog, chooseOption, tickCheckbox } from './ui-helper'
+
+const SQLCMD_CONN = '-S localhost -U PhucHuy -P 123456 -d HeThongBanTayVang'
 
 test.describe('Dialog Tạo/Sửa đề thi (vừa khôi phục sau sự cố hỏng file)', () => {
   let state: E2EState
 
   test.beforeAll(() => {
     state = loadState()
+  })
+
+  // Test "Tao de thi moi" tao MOT DE THI THAT qua UI (ma dang DT_<timestamp>_<rand>, do backend
+  // sinh nen test khong biet truoc). Truoc day test nay luon fail nen khong ai thay, gio no pass
+  // va de lai 1 de thi moi lan chay (da xac nhan tren DB: de id=90 cung 1 bai lam + 1 canh bao
+  // dinh kem). Don theo ExamCampaignId cua ky thi test - chi dung toi du lieu do chinh bo test tao.
+  test.afterAll(() => {
+    if (!state?.campaignId) return
+    try {
+      execSync(
+        `sqlcmd ${SQLCMD_CONN} -Q "SET QUOTED_IDENTIFIER ON; `
+        + `DECLARE @ids TABLE(Id int); `
+        + `INSERT INTO @ids SELECT Id FROM ExamPapers WHERE ExamCampaignId=${state.campaignId} AND Id<>${state.examPaperId}; `
+        + `DELETE FROM CheatWarnings WHERE ExamSubmissionId IN (SELECT Id FROM ExamSubmissions WHERE ExamPaperId IN (SELECT Id FROM @ids)); `
+        + `DELETE FROM SubmissionDetails WHERE ExamSubmissionId IN (SELECT Id FROM ExamSubmissions WHERE ExamPaperId IN (SELECT Id FROM @ids)); `
+        + `DELETE FROM AuditLogs WHERE ExamSubmissionId IN (SELECT Id FROM ExamSubmissions WHERE ExamPaperId IN (SELECT Id FROM @ids)); `
+        + `DELETE FROM ExamSubmissions WHERE ExamPaperId IN (SELECT Id FROM @ids); `
+        + `DELETE FROM ExamAssignments WHERE ExamId IN (SELECT Id FROM @ids); `
+        + `DELETE FROM ExamPaperQuestions WHERE ExamPaperId IN (SELECT Id FROM @ids); `
+        + `DELETE FROM ExamPapers WHERE Id IN (SELECT Id FROM @ids);" -h -1 -W`,
+        { encoding: 'utf8' }
+      )
+    } catch (err) {
+      console.warn('[02-exam-form-dialog] khong don duoc de thi vua tao qua UI:', err)
+    }
   })
 
   test.beforeEach(async ({ page }) => {
@@ -17,25 +46,18 @@ test.describe('Dialog Tạo/Sửa đề thi (vừa khôi phục sau sự cố h�
 
   test('Tạo đề thi mới: chọn kỳ thi, chọn câu hỏi từ ngân hàng, submit thành công', async ({ page }) => {
     await page.getByRole('button', { name: 'Tạo đề thi' }).click()
-    // Dialog la 1 div.fixed.inset-0 duoc render ngay trong cay JSX cua trang (khong dung portal),
-    // nen "select" toan trang co the trung voi select loc trang thai/khoa o phia tren trang exams
-    // - can gioi han pham vi tim kiem vao rieng dialog, khong dung page.locator('select') truc tiep.
-    const dialog = page.locator('div.fixed.inset-0.z-50')
+    // Dialog nay la Radix Dialog render trong portal - phai tim theo role="dialog",
+    // KHONG dung class (xem giai thich trong ui-helper.ts).
+    const dialog = openDialog(page)
     await expect(dialog.getByText('Tạo đề thi mới')).toBeVisible()
 
-    // Chon ky thi test da seed san (khong dung campaign that trong DB, tranh dung vao du lieu san xuat)
-    const campaignSelect = dialog.locator('select').first()
-    const optionValue = await campaignSelect
-      .locator('option', { hasText: state.campaignCode })
-      .first()
-      .getAttribute('value')
-    await campaignSelect.selectOption(optionValue!)
+    // Chon ky thi test da seed san (khong dung campaign that trong DB, tranh dung vao du lieu san xuat).
+    // Nhan hien thi cua option la campaignName, ma global-setup dat ten co chua ca campaignCode.
+    await chooseOption(page, dialog.getByRole('combobox').first(), new RegExp(state.campaignCode))
 
     // Doi danh sach cau hoi trong ngan hang tai xong, tick cau dau tien
-    await expect(dialog.locator('text=Đang tải...')).toHaveCount(0, { timeout: 10_000 })
-    const firstCheckbox = dialog.locator('input[type="checkbox"]').first()
-    await firstCheckbox.waitFor({ state: 'visible', timeout: 10_000 })
-    await firstCheckbox.check()
+    await expect(dialog.getByText('Đang tải...')).toHaveCount(0, { timeout: 10_000 })
+    await tickCheckbox(dialog)
     await expect(dialog.getByText(/Đã chọn:\s*1\s*câu/)).toBeVisible()
 
     await dialog.getByRole('button', { name: 'Tạo đề thi', exact: true }).click()

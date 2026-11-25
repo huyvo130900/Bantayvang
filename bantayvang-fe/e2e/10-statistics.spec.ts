@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { loginWithForm } from './auth-helper'
 import { loadState, type E2EState } from './state'
+import { chooseOption } from './ui-helper'
 
 test.describe('Trang thống kê', () => {
   let state: E2EState
@@ -25,9 +26,9 @@ test.describe('Trang thống kê', () => {
     await loginWithForm(page, 'admin', 'admin123')
     await page.goto('/admin/statistics')
 
-    const select = page.locator('select').filter({ has: page.locator('option', { hasText: state.campaignCode }) }).first()
-    const optionValue = await select.locator('option', { hasText: state.campaignCode }).first().getAttribute('value')
-    await select.selectOption(optionValue!)
+    // Dropdown ky thi gio la Radix Select (button[role=combobox]), khong con <select>/<option>.
+    // Nhan option co dang "<campaignCode> — <campaignName>".
+    await chooseOption(page, page.getByRole('combobox').first(), new RegExp(state.campaignCode))
 
     await page.waitForTimeout(1500)
     expect(errors).toEqual([])

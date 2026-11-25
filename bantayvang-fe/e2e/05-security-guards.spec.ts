@@ -41,6 +41,13 @@ test.describe('Các lỗi bảo mật đã fix', () => {
   })
 
   test('Đăng ký dự thi công khai: CCCD đã tồn tại và CCCD mới trả về thông điệp giống hệt nhau (chống dò)', async ({ request }) => {
+    // DTO da them truong bat buoc DepartmentId (dropdown khoa tren form dang ky cong khai).
+    // Thieu no thi CA HAI request chet o validation 400 truoc khi toi logic chong do - test
+    // van "fail" nhung khong con kiem dung thu minh muon kiem.
+    const deptRes = await request.get('http://localhost:5293/api/Department')
+    const departmentId = (await deptRes.json()).data?.[0]?.id
+    expect(departmentId).toBeTruthy()
+
     const existing = await request.post('http://localhost:5293/api/ExamRegistration/public', {
       data: {
         fullName: 'E2E Probe Existing',
@@ -48,6 +55,7 @@ test.describe('Các lỗi bảo mật đã fix', () => {
         phoneNumber: '0909000001',
         email: `e2e-existing-${Date.now()}@example.com`,
         password: 'Xr9!vQmz#Tqa',
+        departmentId,
       },
     })
     const fresh = await request.post('http://localhost:5293/api/ExamRegistration/public', {
@@ -57,11 +65,15 @@ test.describe('Các lỗi bảo mật đã fix', () => {
         phoneNumber: '0909000002',
         email: `e2e-fresh-${Date.now()}@example.com`,
         password: 'Zq4!wPbnKqa#',
+        departmentId,
       },
     })
     const existingBody = await existing.json()
     const freshBody = await fresh.json()
-    expect(existingBody).toEqual(freshBody)
+    // Chi so sanh phan NGUOI DUNG NHIN THAY. So sanh ca body se luon fail vi phan hoi loi cua
+    // ASP.NET co traceId ngau nhien moi request.
+    expect({ status: existing.status(), success: existingBody.success, message: existingBody.message })
+      .toEqual({ status: fresh.status(), success: freshBody.success, message: freshBody.message })
 
     // Don sach dong dang ky test vua tao (CCCD fresh bat dau bang "9999")
     execSync(

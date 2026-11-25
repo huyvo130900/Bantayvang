@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { execSync } from 'child_process'
 import { loginWithForm } from './auth-helper'
+import { openDialog, acceptConfirm } from './ui-helper'
 
 const SQLCMD_CONN = '-S localhost -U PhucHuy -P 123456 -d HeThongBanTayVang'
 
@@ -23,7 +24,7 @@ test.describe('Quản lý người dùng', () => {
 
     // Tao
     await page.getByRole('button', { name: 'Thêm người dùng' }).click()
-    const dialog = page.locator('div.fixed.inset-0')
+    const dialog = openDialog(page)
     await dialog.locator('input[placeholder="NV001"]').first().fill(username)
     await dialog.locator('input[type="password"]').fill('Xr9!vQmzTqa1')
     await dialog.locator('input[placeholder="Nguyễn Văn A"]').fill('E2E Test User')
@@ -37,23 +38,25 @@ test.describe('Quản lý người dùng', () => {
     // Sua
     const row = page.locator('tr', { hasText: username })
     await row.locator('button[title="Sửa thông tin"]').click()
-    const editDialog = page.locator('div.fixed.inset-0')
+    const editDialog = openDialog(page)
     const nameInput = editDialog.locator('input[placeholder="Nguyễn Văn A"]')
     await nameInput.fill('E2E Test User (Sửa)')
     await editDialog.getByRole('button', { name: /Cập nhật/, exact: false }).click()
     await expect(page.getByText('E2E Test User (Sửa)')).toBeVisible({ timeout: 10_000 })
 
     // Xoa mem
-    page.once('dialog', (d) => d.accept())
+    // Dot dai tu da thay window.confirm bang ConfirmProvider trong app -> page.on('dialog')
+    // khong con bat duoc gi, phai bam nut xac nhan that (confirmText o users-page.tsx).
     await row.locator('button[title="Xóa tài khoản"]').click()
+    await acceptConfirm(page, 'Xóa')
     await expect(row).toHaveCount(0, { timeout: 10_000 })
 
     // Vao thung rac, xoa vinh vien de don sach hoan toan
     await page.getByText('Hiển thị tài khoản đã xóa').click()
     const trashRow = page.locator('tr', { hasText: username })
     await expect(trashRow).toBeVisible({ timeout: 10_000 })
-    page.once('dialog', (d) => d.accept())
     await trashRow.locator('button[title="Xóa vĩnh viễn"]').click()
+    await acceptConfirm(page, 'Xóa vĩnh viễn')
     await expect(trashRow).toHaveCount(0, { timeout: 10_000 })
   })
 })
@@ -74,7 +77,7 @@ test.describe('Quản lý khoa/phòng ban', () => {
     await page.goto('/admin/departments')
 
     await page.getByRole('button', { name: 'Thêm Khoa' }).click()
-    const dialog = page.locator('div.fixed.inset-0')
+    const dialog = openDialog(page)
     await expect(dialog.getByText('Thêm Khoa mới')).toBeVisible()
     await dialog.getByPlaceholder('VD: KHOA_NOI').fill(deptCode)
     await dialog.getByPlaceholder('VD: Khoa Nội').fill(deptName)
@@ -86,14 +89,15 @@ test.describe('Quản lý khoa/phòng ban', () => {
 
     const row = page.locator('tr', { hasText: deptName })
     await row.locator('button[title="Sửa thông tin khoa"]').click()
-    const editDialog = page.locator('div.fixed.inset-0')
+    const editDialog = openDialog(page)
     await expect(editDialog.getByText('Cập nhật Khoa')).toBeVisible()
     await editDialog.getByPlaceholder('Mô tả khoa...').fill('Mô tả test E2E')
     await editDialog.getByRole('button', { name: 'Cập nhật' }).click()
     await expect(editDialog).toHaveCount(0, { timeout: 10_000 })
 
-    page.once('dialog', (d) => d.accept())
     await row.locator('button[title="Xóa/Vô hiệu khoa"]').click()
+    // Luong nay goi confirm() khong truyen confirmText -> dung nhan mac dinh 'Xác nhận'
+    await acceptConfirm(page, 'Xác nhận')
     await expect(page.getByText(/vô hiệu hóa/i)).toBeVisible({ timeout: 10_000 })
   })
 })

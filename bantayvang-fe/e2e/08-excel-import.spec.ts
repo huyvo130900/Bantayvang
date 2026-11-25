@@ -4,6 +4,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import { execSync } from 'child_process'
 import { loginWithForm } from './auth-helper'
+import { openDialog, chooseOption } from './ui-helper'
 import { mintToken } from './jwt-helper'
 import { apiPost, apiGet } from './api-helper'
 
@@ -41,12 +42,11 @@ test.describe('Import Excel - câu hỏi trắc nghiệm', () => {
     await page.goto('/admin/questions')
 
     await page.getByRole('button', { name: 'Nhập từ Excel' }).click()
-    const dialog = page.locator('div.fixed.inset-0.z-50')
+    const dialog = openDialog(page)
     await expect(dialog.getByText('Nhập câu hỏi từ file Excel')).toBeVisible()
 
-    const deptSelect = dialog.locator('select').filter({ has: page.locator('option', { hasText: TEST_DEPT_NAME }) })
-    const optionValue = await deptSelect.locator('option', { hasText: TEST_DEPT_NAME }).first().getAttribute('value')
-    await deptSelect.selectOption(optionValue!)
+    // Radix Select: trigger la button[role=combobox], option render trong portal (xem ui-helper.ts)
+    await chooseOption(page, dialog.getByRole('combobox').first(), TEST_DEPT_NAME)
 
     await dialog.getByText('Trắc nghiệm', { exact: true }).click()
 
@@ -93,7 +93,7 @@ test.describe('Import Excel/CSV - người dùng (bug DeptManager thiếu khoa)'
     await page.goto('/admin/users')
 
     await page.getByRole('button', { name: 'Nhập từ Excel' }).click()
-    const dialog = page.locator('div.fixed.inset-0.z-50')
+    const dialog = openDialog(page)
     await expect(dialog.getByText('Nhập tài khoản từ file Excel')).toBeVisible()
 
     await dialog.locator('input[type="file"]').setInputFiles(csvPath)

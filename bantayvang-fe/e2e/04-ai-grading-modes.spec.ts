@@ -30,6 +30,15 @@ test.describe('Chấm tự luận bằng AI - 2 chế độ', () => {
   test.beforeAll(() => {
     // Seed 1 bai nop + 1 cau tu luan that dang cho cham, dung cau hoi that (co san suggestedAnswer)
     // gan vao de thi that "LONGTIME_DE_1_9A5536" (chi doc du lieu cau hoi that, khong sua).
+    // Don rac cua lan chay truoc (neu afterAll khong kip chay vi test fail giua duong) de
+    // INSERT duoi day khong vuong unique index / du lieu chong chat.
+    sql(
+      `DELETE FROM SubmissionDetails WHERE ExamSubmissionId IN ` +
+      `(SELECT Id FROM ExamSubmissions WHERE ExamPaperId=21 AND UserId=381 AND ExamPaperCode='LONGTIME_DE_1_9A5536'); ` +
+      `DELETE FROM AuditLogs WHERE ExamSubmissionId IN ` +
+      `(SELECT Id FROM ExamSubmissions WHERE ExamPaperId=21 AND UserId=381 AND ExamPaperCode='LONGTIME_DE_1_9A5536'); ` +
+      `DELETE FROM ExamSubmissions WHERE ExamPaperId=21 AND UserId=381 AND ExamPaperCode='LONGTIME_DE_1_9A5536';`
+    )
     const out = sql(
       `INSERT INTO ExamSubmissions (ExamPaperId, UserId, StartTime, Status, TotalQuestions, ExamPaperCode, ExamCampaignId, IsIndividualResultPublished, WarningCount) ` +
       `VALUES (21, 381, DATEADD(HOUR,7,GETUTCDATE()), 'Completed', 1, 'LONGTIME_DE_1_9A5536', 5, 0, 0); SELECT SCOPE_IDENTITY();`
@@ -51,11 +60,13 @@ test.describe('Chấm tự luận bằng AI - 2 chế độ', () => {
     await loginWithForm(page, 'admin', 'admin123')
     await page.goto('/admin/grading/bulk')
 
-    // Chon che do "AI goi y, toi duyet lai"
-    await page.getByRole('button', { name: 'AI gợi ý, tôi duyệt lại' }).click()
+    // Chon che do "AI goi y, toi duyet lai" - gio la Radix TabsTrigger (role="tab"),
+    // khong con la <button> nhu truoc.
+    await page.getByRole('tab', { name: 'AI gợi ý, tôi duyệt lại' }).click()
     await page.getByRole('button', { name: /Tải lại/ }).click()
 
-    const card = page.locator('div.bg-white.p-5.rounded-xl', { hasText: 'Xoay tro nguoi benh moi 2 gio' })
+    // Class the doi tu bg-white sang token theme bg-card khi them dark mode
+    const card = page.locator('div.bg-card.p-5.rounded-xl', { hasText: 'Xoay tro nguoi benh moi 2 gio' })
     await expect(card).toBeVisible({ timeout: 10_000 })
 
     await page.getByRole('button', { name: /AI Chấm/ }).click()
@@ -71,7 +82,8 @@ test.describe('Chấm tự luận bằng AI - 2 chế độ', () => {
     await page.goto('/admin/grading/bulk')
     await page.getByRole('button', { name: /Tải lại/ }).click()
 
-    const card = page.locator('div.bg-white.p-5.rounded-xl', { hasText: 'Xoay tro nguoi benh moi 2 gio' })
+    // Class the doi tu bg-white sang token theme bg-card khi them dark mode
+    const card = page.locator('div.bg-card.p-5.rounded-xl', { hasText: 'Xoay tro nguoi benh moi 2 gio' })
     await expect(card).toBeVisible({ timeout: 10_000 })
 
     // Bam nut diem 0.5 hoac 1.0 de xac nhan diem AI goi y (tuy AI tra ve gi truoc do)
