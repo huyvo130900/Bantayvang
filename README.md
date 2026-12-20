@@ -146,7 +146,16 @@ Tài khoản chỉ được tạo **một lần duy nhất** — các lần kh�
 > Dùng đăng nhập Windows thì thay `User Id=...;Password=...` bằng `Integrated Security=True`.
 > Nếu chưa có file này, chép từ `appsettings.json.example` cùng thư mục.
 
-3. Bấm đúp **`CHAY_BACKEND.bat`**, rồi bấm đúp **`CHAY_FRONTEND.bat`** (hai file ở thư mục gốc, chỉ để khỏi gõ lệnh — không chứa cấu hình).
+3. Mở hai cửa sổ dòng lệnh ở thư mục gốc rồi chạy lần lượt:
+
+```bash
+cd backend_bantayvang/BanTayVang.API && dotnet run
+```
+
+```bash
+cd bantayvang-fe && npm install && npm run dev
+```
+
 4. Mở http://localhost:3000 — đăng nhập `admin` / `admin123`.
 
 Phía frontend không phải cấu hình gì: axios gọi đường dẫn tương đối `/api` và Vite đã proxy sẵn sang cổng 5293.
