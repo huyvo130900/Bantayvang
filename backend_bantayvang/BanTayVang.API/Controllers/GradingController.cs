@@ -90,7 +90,7 @@ namespace BanTayVang.API.Controllers
                         result.Data.TotalScore = null;
                         result.Data.CorrectAnswers = null;
                         result.Data.Answers = new List<AnswerDetailDto>();
-                        result.Data.Pass = false;
+                        result.Data.Pass = null; // chưa công bố thì không kết luận, không phải "không đạt"
                     }
                 }
             }
@@ -527,7 +527,7 @@ namespace BanTayVang.API.Controllers
                 ws.Cell(row, 12).Value = r.TotalQuestions ?? 0;
                 ws.Cell(row, 13).Value = r.TotalScore ?? 0;
                 ws.Cell(row, 14).Value = r.Status;
-                ws.Cell(row, 15).Value = r.Pass ? "Đạt" : "Không đạt";
+                ws.Cell(row, 15).Value = r.Pass == null ? "Chưa xác định" : (r.Pass.Value ? "Đạt" : "Không đạt");
                 ws.Cell(row, 16).Value = r.WarningCount ?? 0;
                 ws.Cell(row, 17).Value = r.IsResultPublished == true ? "Đã công bố" : "Chưa công bố";
                 row++;
@@ -708,10 +708,14 @@ namespace BanTayVang.API.Controllers
                 ws.Cell(row, 10).Value = duration;
                 ws.Cell(row, 11).Value = b.CorrectAnswers ?? 0;
                 ws.Cell(row, 12).Value = b.TotalQuestions ?? 0;
-                ws.Cell(row, 13).Value = b.CorrectAnswers ?? 0;
+                // BUG FIX: cột 13 có tiêu đề "Tong Diem" nhưng ghi CorrectAnswers - lặp lại
+                // đúng cột 11 và bỏ qua TotalScore. Bản xuất song sinh ExportExamResults (cùng
+                // bộ tiêu đề) ghi đúng r.TotalScore. Sai cả 2 hướng: bài 1/1 câu in ra 1 thay
+                // vì 10.0, bài 6/20 câu in ra 6 thay vì 3.0.
+                ws.Cell(row, 13).Value = b.TotalScore ?? 0;
                 ws.Cell(row, 14).Value = b.Status ?? "";
                 ws.Cell(row, 15).Value = x.Item.AttemptNumber;
-                ws.Cell(row, 16).Value = isPass ? "Đạt" : "Không đạt";
+                ws.Cell(row, 16).Value = isPass == null ? "Chưa xác định" : (isPass.Value ? "Đạt" : "Không đạt");
                 ws.Cell(row, 17).Value = b.WarningCount ?? 0;
                 ws.Cell(row, 18).Value = (b.IsIndividualResultPublished || (b.ExamPaper?.IsResultPublished ?? false)) ? "Đã công bố" : "Chưa công bố";
                 row++;

@@ -3,7 +3,7 @@ import { execSync } from 'child_process'
 import { mintToken } from './jwt-helper'
 import { apiGet } from './api-helper'
 
-const SQLCMD_CONN = '-S localhost -U PhucHuy -P 123456 -d HeThongBanTayVang'
+import { SQLCMD_CONN } from './db-helper'
 const TEST_EMAIL = 'nguyenvanan@hospital.com' // email that cua user test 381 (bs.nguyenvanan)
 const KNOWN_CODE = '123456'
 const NEW_PASSWORD = 'Xr9!vQmzTqa1'

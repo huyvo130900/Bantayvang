@@ -5,7 +5,7 @@ import { loginWithToken } from './auth-helper'
 import { dismissFullscreenGateIfPresent } from './exam-taking-helper'
 import { loadState, type E2EState } from './state'
 
-const SQLCMD_CONN = '-S localhost -U PhucHuy -P 123456 -d HeThongBanTayVang'
+import { SQLCMD_CONN } from './db-helper'
 let submissionId: number
 
 function extractIdentity(sqlOutput: string): number {

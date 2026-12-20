@@ -33,12 +33,35 @@ namespace BanTayVang.API.Helpers
             return int.TryParse(val, out var id) ? id : (int?)null;
         }
 
+        /// <summary>
+        /// Thong bao dung chung khi tai khoan quan ly khoa chua duoc gan Khoa/Phong.
+        /// </summary>
+        public const string NoScopeMessage =
+            "Tài khoản quản lý khoa chưa được gán Khoa/Phòng để quản lý.";
+
+        /// <summary>
+        /// Khoa ma mot DeptManager bi gioi han vao, dung de ghim filter/DTO theo khoa do.
+        /// Tra ve false khi claim thieu hoac rong - khi do caller BAT BUOC phai tu choi request,
+        /// khong duoc di tiep ma khong gioi han pham vi.
+        /// </summary>
+        public static bool TryGetScopedDepartment(ClaimsPrincipal user, out string department)
+        {
+            department = GetDepartmentClaim(user) ?? string.Empty;
+            return !string.IsNullOrWhiteSpace(department);
+        }
+
+        // BUG FIX: claim "department_claim" RONG truoc day duoc coi la "khong gioi han" -
+        // JwtService phat claim bang `user.Department ?? string.Empty`, nen mot tai khoan
+        // DeptManager co Department = NULL (Department tren DTO tao user la `string?`, khong
+        // [Required], nen chi can admin bo trong mot o) se nhan claim rong va vuot qua MOI
+        // so sanh khoa: xem/sua/xoa user va cau hoi cua moi khoa khac. Claim rong phai
+        // fail closed, giong cach managed_department_id == null da fail closed o
+        // ExamMonitorHub / StatisticsController / ExamCampaignController.
         public static bool CanAccessDepartment(ClaimsPrincipal user, string? department)
         {
             if (IsAdmin(user)) return true;
             if (!IsDeptManager(user)) return false;
-            var myDepartment = GetDepartmentClaim(user);
-            return string.IsNullOrEmpty(myDepartment) || myDepartment == department;
+            return TryGetScopedDepartment(user, out var myDepartment) && myDepartment == department;
         }
     }
 }

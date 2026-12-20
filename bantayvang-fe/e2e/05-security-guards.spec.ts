@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { execSync } from 'child_process'
 import { mintToken } from './jwt-helper'
 import { loginWithToken, loginWithForm } from './auth-helper'
+import { SQLCMD_CONN } from './db-helper'
 
 test.describe('Các lỗi bảo mật đã fix', () => {
   test('Học viên không vào được trang quản trị câu hỏi (chặn lộ đáp án)', async ({ page }) => {
@@ -77,7 +78,7 @@ test.describe('Các lỗi bảo mật đã fix', () => {
 
     // Don sach dong dang ky test vua tao (CCCD fresh bat dau bang "9999")
     execSync(
-      `sqlcmd -S localhost -U PhucHuy -P 123456 -d HeThongBanTayVang -Q "SET QUOTED_IDENTIFIER ON; DELETE FROM ExamRegistrations WHERE IdCardNumber LIKE '9999%';" -h -1 -W`,
+      `sqlcmd ${SQLCMD_CONN} -Q "SET QUOTED_IDENTIFIER ON; DELETE FROM ExamRegistrations WHERE IdCardNumber LIKE '9999%';" -h -1 -W`,
       { encoding: 'utf8' }
     )
   })

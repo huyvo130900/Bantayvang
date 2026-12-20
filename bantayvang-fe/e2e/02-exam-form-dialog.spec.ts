@@ -4,8 +4,7 @@ import { loginWithForm } from './auth-helper'
 import { loadState, type E2EState } from './state'
 import { openDialog, chooseOption, tickCheckbox } from './ui-helper'
 
-const SQLCMD_CONN = '-S localhost -U PhucHuy -P 123456 -d HeThongBanTayVang'
-
+import { SQLCMD_CONN } from './db-helper'
 test.describe('Dialog Tạo/Sửa đề thi (vừa khôi phục sau sự cố hỏng file)', () => {
   let state: E2EState
 

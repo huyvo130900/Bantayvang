@@ -5,7 +5,7 @@ import { loadState, type E2EState } from './state'
 import { apiGet } from './api-helper'
 import { mintToken } from './jwt-helper'
 
-const SQLCMD_CONN = '-S localhost -U PhucHuy -P 123456 -d HeThongBanTayVang'
+import { SQLCMD_CONN } from './db-helper'
 let submissionId: number
 
 function extractIdentity(sqlOutput: string): number {

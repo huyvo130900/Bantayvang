@@ -231,7 +231,7 @@ interface ThiSinhResult {
   correctAnswers?: number
   totalQuestions?: number
   status?: string
-  pass?: boolean
+  pass?: boolean | null
   minPassQuestions?: number | null
   warningCount?: number
   attemptCount?: number

@@ -50,9 +50,10 @@ namespace BanTayVang.API.Controllers
             // DeptManager: auto-scope to their Department
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
-                var myDepartment = DepartmentAuthHelper.GetDepartmentClaim(User);
-                if (!string.IsNullOrEmpty(myDepartment))
-                    filter.Department = myDepartment;
+                if (!DepartmentAuthHelper.TryGetScopedDepartment(User, out var myDepartment))
+                    return BadRequest(BaseResponseDto<PagedResultDto<QuestionDto>>.FailureResult(
+                        DepartmentAuthHelper.NoScopeMessage));
+                filter.Department = myDepartment;
             }
 
             var result = await _questionService.GetFilteredQuestionsAsync(filter);
@@ -81,9 +82,10 @@ namespace BanTayVang.API.Controllers
             // DeptManager: auto-assign Department
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
-                var myDepartment = DepartmentAuthHelper.GetDepartmentClaim(User);
-                if (!string.IsNullOrEmpty(myDepartment))
-                    dto.Department = myDepartment;
+                if (!DepartmentAuthHelper.TryGetScopedDepartment(User, out var myDepartment))
+                    return BadRequest(BaseResponseDto<QuestionDto>.FailureResult(
+                        DepartmentAuthHelper.NoScopeMessage));
+                dto.Department = myDepartment;
             }
 
             var userId = DepartmentAuthHelper.GetUserId(User) ?? 0;
@@ -99,9 +101,10 @@ namespace BanTayVang.API.Controllers
             string? targetKhoa = department;
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
-                var myDepartment = DepartmentAuthHelper.GetDepartmentClaim(User);
-                if (!string.IsNullOrEmpty(myDepartment))
-                    targetKhoa = myDepartment;
+                if (!DepartmentAuthHelper.TryGetScopedDepartment(User, out var myDepartment))
+                    return BadRequest(BaseResponseDto<bool>.FailureResult(
+                        DepartmentAuthHelper.NoScopeMessage));
+                targetKhoa = myDepartment;
             }
 
             var exists = await _questionService.CheckDuplicateAsync(content, targetKhoa, excludeId);
@@ -124,9 +127,10 @@ namespace BanTayVang.API.Controllers
                 if (existing.Data != null && !DepartmentAuthHelper.CanAccessDepartment(User, existing.Data.Department))
                     return Forbid();
 
-                var myDepartment = DepartmentAuthHelper.GetDepartmentClaim(User);
-                if (!string.IsNullOrEmpty(myDepartment))
-                    dto.Department = myDepartment;
+                if (!DepartmentAuthHelper.TryGetScopedDepartment(User, out var myDepartment))
+                    return BadRequest(BaseResponseDto<QuestionDto>.FailureResult(
+                        DepartmentAuthHelper.NoScopeMessage));
+                dto.Department = myDepartment;
             }
 
             dto.Id = id;
@@ -179,8 +183,10 @@ namespace BanTayVang.API.Controllers
             string selectedKhoa = department;
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
-                var myDepartment = DepartmentAuthHelper.GetDepartmentClaim(User);
-                if (!string.IsNullOrEmpty(myDepartment)) selectedKhoa = myDepartment;
+                if (!DepartmentAuthHelper.TryGetScopedDepartment(User, out var myDepartment))
+                    return BadRequest(BaseResponseDto<List<QuestionDto>>.FailureResult(
+                        DepartmentAuthHelper.NoScopeMessage));
+                selectedKhoa = myDepartment;
             }
 
             if (string.IsNullOrWhiteSpace(selectedKhoa))
@@ -327,8 +333,10 @@ namespace BanTayVang.API.Controllers
             string selectedKhoa = department;
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
-                var myDepartment = DepartmentAuthHelper.GetDepartmentClaim(User);
-                if (!string.IsNullOrEmpty(myDepartment)) selectedKhoa = myDepartment;
+                if (!DepartmentAuthHelper.TryGetScopedDepartment(User, out var myDepartment))
+                    return BadRequest(BaseResponseDto<List<QuestionDto>>.FailureResult(
+                        DepartmentAuthHelper.NoScopeMessage));
+                selectedKhoa = myDepartment;
             }
 
             if (string.IsNullOrWhiteSpace(selectedKhoa))

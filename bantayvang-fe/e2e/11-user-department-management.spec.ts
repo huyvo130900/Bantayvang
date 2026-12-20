@@ -3,8 +3,7 @@ import { execSync } from 'child_process'
 import { loginWithForm } from './auth-helper'
 import { openDialog, acceptConfirm } from './ui-helper'
 
-const SQLCMD_CONN = '-S localhost -U PhucHuy -P 123456 -d HeThongBanTayVang'
-
+import { SQLCMD_CONN } from './db-helper'
 test.describe('Quản lý người dùng', () => {
   const username = `E2E_USER_${Date.now()}`
 

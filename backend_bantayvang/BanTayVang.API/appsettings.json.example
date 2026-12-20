@@ -11,6 +11,10 @@
     "DefaultConnection": "Server=localhost;Database=HeThongBanTayVang;User Id=YOUR_DB_USER;Password=YOUR_DB_PASSWORD;TrustServerCertificate=True;"
   },
 
+  "Cors": {
+    "AllowedOrigins": [ "http://localhost:3000", "https://localhost:3000" ]
+  },
+
   "JwtSettings": {
     "SecretKey": "REPLACE_WITH_A_RANDOM_256BIT_SECRET_NEVER_COMMIT_THIS",
     "Issuer": "BanTayVang.API",

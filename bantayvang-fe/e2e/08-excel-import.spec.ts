@@ -9,8 +9,7 @@ import { mintToken } from './jwt-helper'
 import { apiPost, apiGet } from './api-helper'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const SQLCMD_CONN = '-S localhost -U PhucHuy -P 123456 -d HeThongBanTayVang'
-
+import { SQLCMD_CONN } from './db-helper'
 const TEST_DEPT_NAME = 'Khoa E2E Import Test'
 const TEST_DEPT_CODE = `E2E_IMPORT_${Date.now()}`.slice(0, 50)
 

@@ -30,11 +30,12 @@ namespace BanTayVang.API.Controllers
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
                 filter.RoleId = 3; // Student only
-                var myDepartment = DepartmentAuthHelper.GetDepartmentClaim(User);
-                if (!string.IsNullOrEmpty(myDepartment))
+                if (!DepartmentAuthHelper.TryGetScopedDepartment(User, out var myDepartment))
                 {
-                    filter.Department = myDepartment;
+                    return BadRequest(BaseResponseDto<List<UserDto>>.FailureResult(
+                        DepartmentAuthHelper.NoScopeMessage));
                 }
+                filter.Department = myDepartment;
             }
             var result = await _userService.GetAllUsersAsync(filter);
             return Ok(result);
@@ -68,11 +69,12 @@ namespace BanTayVang.API.Controllers
         {
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
-                var myDepartment = DepartmentAuthHelper.GetDepartmentClaim(User);
-                if (!string.IsNullOrEmpty(myDepartment))
+                if (!DepartmentAuthHelper.TryGetScopedDepartment(User, out var myDepartment))
                 {
-                    createDto.Department = myDepartment;
+                    return BadRequest(BaseResponseDto<UserDto>.FailureResult(
+                        DepartmentAuthHelper.NoScopeMessage));
                 }
+                createDto.Department = myDepartment;
                 if (createDto.RoleId != 3) // DeptManager can only create students
                 {
                     return Forbid();
@@ -97,11 +99,12 @@ namespace BanTayVang.API.Controllers
                     return Forbid();
                 }
                 
-                var myDepartment = DepartmentAuthHelper.GetDepartmentClaim(User);
-                if (!string.IsNullOrEmpty(myDepartment))
+                if (!DepartmentAuthHelper.TryGetScopedDepartment(User, out var myDepartment))
                 {
-                    updateDto.Department = myDepartment;
+                    return BadRequest(BaseResponseDto<UserDto>.FailureResult(
+                        DepartmentAuthHelper.NoScopeMessage));
                 }
+                updateDto.Department = myDepartment;
 
                 if (updateDto.RoleId != 3) // DeptManager can only manage students
                 {

@@ -1,10 +1,22 @@
 import crypto from 'crypto'
+import { readAppSettings } from './app-settings'
 
-// DEV-ONLY: dung dung secret trong appsettings.json cua may dev local de tu ky JWT test,
-// tranh phai biet mat khau that cua tung tai khoan test. Khong dung cho moi truong that.
-const SECRET = 'xxUPuDcb9+3fMmpZjS+FWLne3s159ivPW92YuNO6G5T/B76VRxpbZbX72qnxluwG'
-const ISSUER = 'BanTayVang.API'
-const AUDIENCE = 'BanTayVang.Client'
+// DEV-ONLY: tu ky JWT test bang dung khoa cua may dev local, de khong phai biet mat khau
+// that cua tung tai khoan test. Khong dung cho moi truong that.
+//
+// BUG FIX: khoa ky JWT truoc day duoc hardcode ngay trong file nay, va file nay DA COMMIT
+// vao git - ai doc repo cung co the tu ky token Admin cho instance dev. Gio doc tu
+// appsettings.json cua backend (file khong duoc git theo doi), hoac tu bien moi truong.
+const jwt = readAppSettings()?.JwtSettings ?? {}
+const SECRET: string = process.env.E2E_JWT_SECRET || jwt.SecretKey
+const ISSUER: string = process.env.E2E_JWT_ISSUER || jwt.Issuer || 'BanTayVang.API'
+const AUDIENCE: string = process.env.E2E_JWT_AUDIENCE || jwt.Audience || 'BanTayVang.Client'
+
+if (!SECRET) {
+  throw new Error(
+    'Khong lay duoc khoa ky JWT: appsettings.json thieu JwtSettings:SecretKey va cung khong co E2E_JWT_SECRET.'
+  )
+}
 
 function b64url(input: string) {
   return Buffer.from(input).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')

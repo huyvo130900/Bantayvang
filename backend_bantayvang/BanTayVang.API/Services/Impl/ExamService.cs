@@ -170,7 +170,11 @@ namespace BanTayVang.API.Services.Impl
                             // configured threshold saw Pass=true regardless of score, even 1/20.
                             // Uses the same shared rule as everywhere else (PassRuleHelper) instead
                             // of a locally copy-pasted version, to avoid the two silently drifting.
-                            Pass = isPublished && PassRuleHelper.ComputePass(b.CorrectAnswers, b.ExamCampaign?.MinPassQuestions, b.ExamPaper?.MinPassQuestions),
+                            // `isPublished &&` cũ làm bài CHƯA công bố báo Pass=false (đọc ra là
+                            // "không đạt"); null mới đúng nghĩa "chưa công bố", khớp 2 dòng trên.
+                            Pass = isPublished
+                                ? PassRuleHelper.ComputePass(b.CorrectAnswers, b.ExamCampaign?.MinPassQuestions, b.ExamPaper?.MinPassQuestions)
+                                : null,
                         };
                     })
                     .ToList();

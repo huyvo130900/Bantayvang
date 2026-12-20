@@ -273,6 +273,17 @@ export function ExamResultsTable({
                       // treated 6 warnings as over the line.
                       const fraudFail = (r.warningCount ?? 0) > MAX_CHEATING_WARNINGS
                       const minCorrect = r.minPassQuestions ?? null
+                      // BUG FIX: minCorrect === null lam scoreFail=false -> passed=true, nen mot bai
+                      // 0/20 cau dung van hien "Dat" khi ky thi/de thi khong cau hinh nguong (ca
+                      // 33/33 ExamPaper trong DB deu de trong). Khong co nguong thi khong ket luan
+                      // duoc - hien "chua xac dinh". Gian lan qua nguong van la "Khong dat" nhu truoc.
+                      if (!fraudFail && minCorrect === null) {
+                        return (
+                          <Badge variant="neutral" title="Kỳ thi/đề thi chưa cấu hình số câu đúng tối thiểu để đạt">
+                            — Chưa xác định
+                          </Badge>
+                        )
+                      }
                       const scoreFail = minCorrect !== null && (r.correctAnswers ?? 0) < minCorrect
                       const passed = !fraudFail && !scoreFail
                       return passed ? (

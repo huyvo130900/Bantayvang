@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { execSync } from 'child_process'
 import { loginWithForm } from './auth-helper'
 
-const SQLCMD_CONN = '-S localhost -U PhucHuy -P 123456 -d HeThongBanTayVang'
+import { SQLCMD_CONN } from './db-helper'
 let submissionId: number
 
 function sql(query: string): string {
@@ -78,6 +78,13 @@ test.describe('Chấm tự luận bằng AI - 2 chế độ', () => {
   })
 
   test('Bấm điểm gợi ý của AI để duyệt thủ công -> điểm được chốt', async ({ page }) => {
+    // Nut "AI Cham (n cau)" o test truoc day xep CA HANG DOI chu khong chi the nay, va
+    // test do chi cho den khi CO MOT goi y bat ky hien ra. The "Xoay tro nguoi benh..."
+    // vi vay co the van dang Pending/Processing khi test nay chay - luc do ba nut diem bi
+    // disabled (xem bulk-essay-grading-page.tsx) nen click() treo den het 45s mac dinh.
+    // Ngan sach toi da cua backend cho mot cau la MaxRetries 3 x TimeoutSeconds 30, nen
+    // phai cho dung the nay san sang thay vi gia dinh no da xong.
+    test.setTimeout(150_000)
     await loginWithForm(page, 'admin', 'admin123')
     await page.goto('/admin/grading/bulk')
     await page.getByRole('button', { name: /Tải lại/ }).click()
@@ -87,7 +94,9 @@ test.describe('Chấm tự luận bằng AI - 2 chế độ', () => {
     await expect(card).toBeVisible({ timeout: 10_000 })
 
     // Bam nut diem 0.5 hoac 1.0 de xac nhan diem AI goi y (tuy AI tra ve gi truoc do)
-    await card.getByRole('button', { name: '0.5' }).click()
+    const btn = card.getByRole('button', { name: '0.5' })
+    await expect(btn).toBeEnabled({ timeout: 120_000 })
+    await btn.click()
     await expect(card.getByText(/Chưa chấm/)).toHaveCount(0, { timeout: 5_000 })
   })
 })

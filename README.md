@@ -132,52 +132,102 @@ Tài khoản chỉ được tạo **một lần duy nhất** — các lần kh�
 
 ---
 
-### 1. Cài đặt Database
+### Cách nhanh nhất (Windows)
 
-Kết nối vào SQL Server và chạy lần lượt:
+1. Nạp `database_bantayvang.sql` vào SQL Server (mở trong SSMS rồi Execute).
+2. Mở **`backend_bantayvang\BanTayVang.API\appsettings.json`**, sửa dòng `DefaultConnection` cho đúng SQL Server của máy:
 
-```sql
--- Bước 1: Tạo cấu trúc database
--- Chạy file: database.sql
-
--- Bước 2 (tuỳ chọn): Seed dữ liệu mẫu
--- Chạy file: clean_and_seed.sql
+```json
+"ConnectionStrings": {
+  "DefaultConnection": "Server=localhost;Database=HeThongBanTayVang;User Id=sa;Password=MAT_KHAU_CUA_BAN;TrustServerCertificate=True;"
+}
 ```
 
-> Schema hiện tại được quản lý qua EF Core Migrations (`backend_bantayvang/BanTayVang.API/Migrations`). Nếu đã có database từ trước, chạy `dotnet ef database update` trong thư mục `BanTayVang.API` để đồng bộ thay vì chạy lại `database.sql`.
+> Dùng đăng nhập Windows thì thay `User Id=...;Password=...` bằng `Integrated Security=True`.
+> Nếu chưa có file này, chép từ `appsettings.json.example` cùng thư mục.
 
-### 2. Cài đặt Backend
+3. Bấm đúp **`CHAY_BACKEND.bat`**, rồi bấm đúp **`CHAY_FRONTEND.bat`** (hai file ở thư mục gốc, chỉ để khỏi gõ lệnh — không chứa cấu hình).
+4. Mở http://localhost:3000 — đăng nhập `admin` / `admin123`.
+
+Phía frontend không phải cấu hình gì: axios gọi đường dẫn tương đối `/api` và Vite đã proxy sẵn sang cổng 5293.
+
+Các mục dưới đây dành cho ai muốn gõ lệnh tay hoặc chạy trên hệ điều hành khác.
+
+---
+
+### 1. Tạo file cấu hình — BẮT BUỘC làm trước tiên
+
+`appsettings.json` **không** được commit vào repo (chứa mật khẩu SQL và khoá JWT), nên phải tạo từ file mẫu:
 
 ```bash
-# Di chuyển vào thư mục backend
-cd backend_bantayvang
+cd backend_bantayvang/BanTayVang.API
+cp appsettings.json.example appsettings.json
+```
 
-# Khôi phục package
+Mở `appsettings.json` và sửa 3 chỗ:
+
+| Khoá | Giá trị |
+|------|---------|
+| `ConnectionStrings:DefaultConnection` | Thông tin SQL Server của bạn |
+| `JwtSettings:SecretKey` | Chuỗi bí mật bất kỳ, tối thiểu 32 ký tự |
+| `AiGrading:ApiKey` | Khoá Google Gemini — để trống nếu không demo chấm tự luận bằng AI |
+
+### 2. Tạo database
+
+Có hai cách, chọn một.
+
+#### Cách A — nạp file SQL có sẵn dữ liệu mẫu (nhanh nhất, nên dùng khi chấm/demo)
+
+File **`database_bantayvang.sql`** ở thư mục gốc repo chứa **cả cấu trúc bảng lẫn dữ liệu**. Nạp một file là xong, không cần migration:
+
+```bash
+sqlcmd -S localhost -U <user> -P <password> -i database_bantayvang.sql
+```
+
+Hoặc mở file đó trong SSMS rồi bấm **Execute (F5)**.
+
+File tự tạo database tên `HeThongBanTayVang` nếu chưa tồn tại, dựng 23 bảng + 28 khoá ngoại rồi nạp dữ liệu. Muốn đổi tên database thì sửa ngay mấy dòng đầu file. Dữ liệu phiên đăng nhập (`RefreshTokens`, `UserSessions`, `LoginSessions`, `EmailVerificationCodes`) được **cố ý bỏ trống** vì chứa token và mã OTP đã băm.
+
+#### Cách B — dựng database trống từ migration (dùng khi triển khai thật)
+
+```bash
+cd backend_bantayvang
 dotnet restore
 
-# Áp dụng migration (tạo/cập nhật schema)
+# Nếu chưa có công cụ: dotnet tool install --global dotnet-ef
 dotnet ef database update --project BanTayVang.API --startup-project BanTayVang.API
+```
 
-# Chạy API
+Rồi nạp dữ liệu nền. **Bước này bắt buộc** — thiếu nó database sẽ không có danh mục loại câu hỏi (TN/TL) và danh sách khoa/phòng, nên không tạo được câu hỏi, không tạo được người dùng, và trang đăng ký công khai sẽ có dropdown khoa rỗng:
+
+```bash
+sqlcmd -S localhost -U <user> -P <password> -d <tên-database> -i seed_du_lieu_nen.sql
+```
+
+File `seed_du_lieu_nen.sql` chỉ có 6 vai trò, 2 loại câu hỏi và 62 khoa/phòng; chạy lại nhiều lần không nhân bản dữ liệu, và không chứa tài khoản người dùng nào — tài khoản Admin do ứng dụng tự tạo khi khởi động lần đầu (xem mục *Tài Khoản Mặc Định*).
+
+> **Về schema:** dự án không gọi `Database.Migrate()` lúc chạy. Những cột và chỉ mục thêm sau này được vá bằng SQL idempotent trong `Program.cs` ngay lúc khởi động, nên chỉ cần chạy app là schema tự khớp — không cần tạo migration mới cho chúng.
+
+### 3. Chạy Backend
+
+```bash
+cd backend_bantayvang
 dotnet run --project BanTayVang.API
 ```
 
-API sẽ chạy tại: https://localhost:7xxx (port hiển thị trên console)
+API chạy tại **http://localhost:5293** (profile `http`, mặc định của `dotnet run`).
 
-### 3. Cài đặt Frontend
+### 4. Chạy Frontend
 
 ```bash
-# Di chuyển vào thư mục frontend
 cd bantayvang-fe
-
-# Cài đặt dependencies
 npm install
-
-# Chạy development server
 npm run dev
 ```
 
-Frontend sẽ chạy tại: http://localhost:5173
+Frontend chạy tại **http://localhost:3000** (cố định trong `vite.config.ts`).
+
+> Backend chỉ nhận CORS từ `http://localhost:3000` và `https://localhost:3000` (mặc định trong `Program.cs`, đổi được qua `Cors:AllowedOrigins` trong `appsettings.json`). Mở frontend ở cổng khác sẽ bị chặn request.
 
 ---
 

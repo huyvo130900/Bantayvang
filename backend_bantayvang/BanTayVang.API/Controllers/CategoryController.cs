@@ -11,6 +11,13 @@ namespace BanTayVang.API.Controllers
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
+    // BUG FIX: GET types va GET types/{id} khong co [Authorize] nao (ca class lan action),
+    // nen danh muc loai cau hoi doc duoc boi bat ky ai chua dang nhap - trong khi
+    // POST/PUT/DELETE cung controller deu da la AdminOnly. Da kiem: khong trang cong khai
+    // nao can endpoint nay (chi features/questions va features/grading phia quan tri dung),
+    // khac voi GET /api/Department - cai do cong khai la CO Y vi trang /dang-ky can do
+    // dropdown khoa. Yeu cau dang nhap o cap class; cac policy AdminOnly ben duoi van giu.
+    [Authorize]
     public class CategoryController : ControllerBase
     {
         private readonly ICategoryService _categoryService;

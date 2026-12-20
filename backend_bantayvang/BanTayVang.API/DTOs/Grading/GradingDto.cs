@@ -26,7 +26,8 @@ namespace BanTayVang.API.DTOs.Grading
         public int? CorrectAnswers { get; set; }
         public int? TotalQuestions { get; set; }
         public string? Status { get; set; }
-        public bool Pass { get; set; }
+        /// <summary>null = chưa xác định (kỳ thi/đề thi không cấu hình ngưỡng Đạt)</summary>
+        public bool? Pass { get; set; }
         public int? MinPassQuestions { get; set; }
         public int? WarningCount { get; set; }
         /// <summary>Số câu đã được chấm điểm</summary>

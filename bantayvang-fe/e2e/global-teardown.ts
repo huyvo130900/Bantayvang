@@ -1,8 +1,7 @@
 import fs from 'fs'
 import { execSync } from 'child_process'
 import { STATE_FILE } from './state'
-
-const SQLCMD_CONN = '-S localhost -U PhucHuy -P 123456 -d HeThongBanTayVang'
+import { SQLCMD_CONN } from './db-helper'
 
 function sql(query: string) {
   execSync(`sqlcmd ${SQLCMD_CONN} -Q "SET QUOTED_IDENTIFIER ON; ${query}" -h -1 -W`, { encoding: 'utf8' })

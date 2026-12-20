@@ -17,7 +17,8 @@ export interface ExamResultDetailDto {
   correctAnswers: number | null
   totalQuestions: number | null
   status: string | null
-  pass: boolean
+  /** null = chưa xác định: kỳ thi/đề thi không cấu hình ngưỡng Đạt */
+  pass: boolean | null
   minPassQuestions?: number | null
   warningCount: number | null
   questionsGraded?: number
